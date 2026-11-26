@@ -8,7 +8,7 @@ allowed-tools: Read, Bash, Grep
 
 # Himalaya CLI (email)
 
-Himalaya is installed and pre-authed for all mail accounts (Proton via local Bridge, Gmail, Stalwart). Config: `~/Library/Application Support/himalaya/config.toml`. **Installed version: v2.0.0** (config migrated 2026-07-31; v1 backup: `config-v1-backup.toml` next to it). Everything below describes the v2 surface — v1 muscle memory (`folder list`, `envelope list <query>`, `-f`, `-o json`) fails to parse.
+Himalaya is installed and pre-authed for all mail accounts (Proton via local Bridge, Gmail, Stalwart). Config: `~/Library/Application Support/himalaya/config.toml`. **Installed version: v2.2.1** (re-verified 2026-11-26 against Stalwart 1.2.1: mailbox list, envelope list/search, `message read --raw`, `message add -m drafts -f draft` — sets `\Draft` at import —, SMTP 587 send with `--save "Sent Items"`; v2 config migrated 2026-07-31; v1 backup: `config-v1-backup.toml` next to it). Everything below describes the v2 surface — v1 muscle memory (`folder list`, `envelope list <query>`, `-f`, `-o json`) fails to parse.
 
 **Guardrails (always-on):** confirm with the user before sending or bulk deleting/moving; cite exact message IDs when acting; after ANY send error, check the Sent folder BEFORE retrying (duplicate-send risk).
 
@@ -52,7 +52,7 @@ Himalaya is installed and pre-authed for all mail accounts (Proton via local Bri
 
 - `himalaya message move -f <src> -t <dst> <id>...` — **`-t/--to` is a mandatory FLAG now**, no positional destination. Both resolve through `[mailbox.alias]`.
 - ⚠️ **`message add -m drafts` does NOT set `\Draft`** — the message lands with `seen` only, and Apple Mail then shows it as an ordinary received message: **read-only, no edit, only reply/forward**. Always follow an add-to-Drafts with `himalaya flag add -a "<acct>" -m drafts -f draft <id>...` (flag values: `seen|answered|flagged|draft`). Verified 2026-08-13 on pulau-indah; it silently made every prior mail-agent draft uneditable for the user. Re-select the mailbox in Apple Mail to pick up the flag change.
-- `message delete <id>` · `flag add|remove <id> --flag seen`.
+- `message delete <id>` (outside Trash it MOVES to Trash; inside Trash it deletes) · `flag add|remove -f <flag> <id>`.
 - **Gmail Trash auto-deletes after 30 days** — rescue evidence promptly (`message move -f "[Gmail]/Trash" -t "[Gmail]/All Mail" <id>`), and refresh the local mbsync backup BEFORE bulk-trashing on Gmail.
 - **Gmail bulk `message move` can report failure after succeeding** (empty error, moves executed server-side — observed 2026-07-31, ~60 messages across 3 batches). Verify by re-searching source and destination before retrying a "failed" batch.
 - Mass operations: IMAP via himalaya or a script beats webmail. Confirm with the user first.
