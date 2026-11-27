@@ -6,6 +6,13 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.5] — 2026-11-27
+
+### Changed
+
+- **`tools` 0.2.1 → 0.2.2** — himalaya: v3.0.0 + JMAP backend notes
+  (deltahedge stalwart), JMAP `--save` duplicate-Sent rule.
+
 ## [0.2.4] — 2026-11-19
 
 ### Fixed
