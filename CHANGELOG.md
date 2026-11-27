@@ -6,6 +6,12 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.6] — 2026-11-27
+
+### Changed
+
+- **`tools` 0.2.2 → 0.2.3** — himalaya: JMAP on all Stalwart accounts.
+
 ## [0.2.5] — 2026-11-27
 
 ### Changed

@@ -21,7 +21,7 @@ Himalaya is installed and pre-authed for all mail accounts (Proton via local Bri
 - `himalaya --json mailbox list` returns `.mailboxes[]` with id, name, role, total and unread.
 
 - **Whole-thread work: search All Mail**, not INBOX/Sent — Sent misses received mail and vice versa.
-- IDs are per-mailbox IMAP ids: the same message has DIFFERENT ids in different mailboxes, and a move assigns a new id in the destination.
+- IDs are per-mailbox IMAP ids: the same message has DIFFERENT ids in different mailboxes, and a move assigns a new id in the destination. JMAP ids (Stalwart accounts) are different again and backend-specific (see "JMAP for Stalwart mailboxes").
 
 ## Listing & searching
 
@@ -38,7 +38,7 @@ Himalaya is installed and pre-authed for all mail accounts (Proton via local Bri
 
 - Supply raw RFC 5322 mail with a Date header via stdin or a file. No account sets `message.send.save-copy` (the config-header comment calling it "gone" is a stale v2 note — v3 honors it). Per-send: `--save <mailbox>` / `--no-save`.
 - ⚠️ **JMAP accounts: NEVER pass `--save`.** The JMAP send itself files the submitted email into Sent (Email/import into Drafts → EmailSubmission → moved to Sent); `--save sent` appends a second, identical copy. Verified 2026-11-27 on `deltahedge stalwart`: one delivery (`250 2.1.5`), two Sent rows with the same blob; the run without `--save` produced exactly one. JMAP send goes over HTTPS 443 — the Starlink 465 block below does not apply.
-- **SMTP Stalwart accounts** (no `jmap.*` block): pass `--save sent` for a Sent copy. **Gmail and Proton**: never `--save` — both auto-file server-side.
+- **All Stalwart accounts are JMAP now → no `--save`.** `--save sent` applies only if a Stalwart account is pinned to `-b smtp` or has no `jmap.*` block (then pass it for a Sent copy). **Gmail and Proton**: never `--save` — both auto-file server-side.
 - v2 field observations: missing Date caused APPEND rejection, and an explicit Proton append produced duplicate Sent entries. On v3, verify delivery before retrying any send error.
 
 ### Historical delivery checks (v2)
@@ -68,7 +68,7 @@ Himalaya is installed and pre-authed for all mail accounts (Proton via local Bri
 
 Himalaya 3.0.0 includes native JMAP commands for mailboxes, emails, threads, identities, submission, vacation responses and raw requests. See `himalaya jmap --help`. Each of the eight configured accounts has IMAP and SMTP. Native JMAP operations require a JMAP configuration block for the selected account.
 
-**JMAP-enabled accounts (2026-11-27): `deltahedge stalwart`** (`jmap.server = "https://mail.deltahedge.io/.well-known/jmap"`, basic auth). Verified there the same day, read-only, against `-b imap` on the same account:
+**JMAP-enabled accounts (2026-11-27): all five Stalwart accounts** (`deltahedge`, `pulau-indah`, `tapakly`, `inetpeople`, `anya pulau-indah`; each `jmap.server = "https://mail.deltahedge.io/.well-known/jmap"`, basic auth, password via the existing `himalaya-<account>-imap` Keychain entry; IMAP/SMTP blocks remain; config backup `config.toml.bak-20261127-jmap-all`). Gmail and Proton stay IMAP/SMTP. Verified first on `deltahedge stalwart` (then on all five: counts match IMAP), read-only, against `-b imap` on the same account:
 
 - **`-b auto` picks JMAP** when an account has a `jmap.*` block; `-b imap` still works. Mailbox, envelope and search counts match; `--raw` export is byte-identical (sha256) across backends.
 - **IDs are backend-specific**: JMAP ids look like `zaaaaagj`, IMAP ids like `110` for the same message. IDs from an earlier IMAP run are invalid once auto resolves to JMAP — pin `-b` when reusing ids.
