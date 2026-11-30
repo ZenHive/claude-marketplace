@@ -6,6 +6,12 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.7] — 2026-11-30
+
+### Changed
+
+- **`tools` 0.2.3 → 0.2.4** — himalaya: JMAP `message send` reports `saved: false` despite the server's Sent copy; verify via Sent search + `jmap submission query`, never add `--save`.
+
 ## [0.2.6] — 2026-11-27
 
 ### Changed
