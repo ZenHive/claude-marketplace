@@ -37,6 +37,6 @@ The scan is bounded to 4,000 directories and 3 seconds, and only the first 256 K
 
 ## Personal rules
 
-`$CLAUDE_CONFIG_DIR/tooling-suggest.json` (default `~/.claude/tooling-suggest.json`) uses the same shape as `rules.json`. Its `rules` are appended and its `marketplaces` are merged in.
+`$CLAUDE_CONFIG_DIR/tooling-suggest.json` (default `~/.claude/tooling-suggest.json`) uses the same shape as `rules.json`. Its `rules` are appended and its `marketplaces` are merged in. A rule can narrow its markers with `regex` (multiline), `json_key` (a top-level key in a JSON file) or the legacy `contains: [file, substring]`. One marker file has to meet every condition the rule sets.
 
 Requires `python3` (3.7 or later) and `git`. Tests: `python3 -I plugins/tooling-suggest/tests/test_tooling_suggest.py`.

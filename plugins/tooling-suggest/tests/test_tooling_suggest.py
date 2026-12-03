@@ -35,6 +35,7 @@ class ToolingSuggestTest(unittest.TestCase):
         for d in (self.cfg, self.repo, self.bin):
             os.makedirs(d)
         subprocess.run([GIT, "init", "-q", self.repo], check=True)
+        os.symlink(GIT, os.path.join(self.bin, "git"))  # only git on PATH, no host binaries
         # every marketplace known, so only plugin lines appear unless a test removes them
         write(os.path.join(self.cfg, "plugins", "known_marketplaces.json"), json.dumps(
             {m: {} for m in ("zenhive", "oliver-kriska", "elixir-agent-tools", "tauri-mcp-skills",
@@ -44,7 +45,7 @@ class ToolingSuggestTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def run_hook(self, cwd=None, **env_extra) -> Any:
-        env = {"HOME": self.home, "PATH": self.bin + os.pathsep + os.path.dirname(GIT),
+        env = {"HOME": self.home, "PATH": self.bin,
                "CLAUDE_PLUGIN_ROOT": PLUGIN}
         env.update(env_extra)
         r = subprocess.run([sys.executable, "-I", SCRIPT], input=json.dumps({"cwd": cwd or self.repo}),
@@ -152,6 +153,13 @@ class ToolingSuggestTest(unittest.TestCase):
         msg = self.run_hook()["systemMessage"]
         self.assertIn("claude plugin marketplace add oliver-kriska/claude-elixir-phoenix", msg)
         self.assertNotIn("marketplace add ZenHive/claude-marketplace", msg)
+
+    def test_legacy_contains_condition_still_filters(self):
+        write(os.path.join(self.repo, "mix.exs"), "defmodule X do end\n")
+        write(os.path.join(self.cfg, "tooling-suggest.json"), json.dumps({"rules": [
+            {"name": "Legacy", "markers": ["mix.exs"], "contains": ["mix.exs", ":nope"],
+             "plugins": [], "bins": {"legacy-bin": "install-legacy"}}]}))
+        self.assertNotIn("install-legacy", self.run_hook()["systemMessage"])
 
     def test_personal_rules_are_appended(self):
         write(os.path.join(self.repo, "foundry.toml"), "[profile.default]\n")

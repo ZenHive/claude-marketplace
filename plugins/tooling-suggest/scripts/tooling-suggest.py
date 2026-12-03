@@ -62,11 +62,10 @@ def project_root(cwd):
     return cwd
 
 
-def scan(root, wanted):
+def scan(root, wanted, deadline):
     """{marker name: [paths]} for marker files up to MAX_DEPTH below root, bounded in dirs and time."""
     found = {}
     base = root.rstrip("/").count("/")
-    deadline = time.monotonic() + TIME_BUDGET
     visited = 0
     for dirpath, dirnames, filenames in os.walk(root):
         visited += 1
@@ -101,16 +100,37 @@ def head(path):
         return ""
 
 
-def matches(rule, paths):
-    """Optional extra conditions on the marker files: 'regex' (multiline) and 'json_key' (top-level key)."""
-    rx = rule.get("regex")
-    if rx:
-        pat = re.compile(rx, re.MULTILINE)
-        paths = [p for p in paths if pat.search(head(p))]
+def matches(rule, paths, deadline):
+    """Extra conditions on the marker files; one file must satisfy all of them.
+
+    regex: multiline regex. json_key: top-level key of a JSON file.
+    contains: [file name, substring] (legacy form, kept for personal rules).
+    Each file is read once, at most READ_LIMIT bytes. Past the deadline nothing matches.
+    """
+    rx = re.compile(rule["regex"], re.MULTILINE) if rule.get("regex") else None
     key = rule.get("json_key")
-    if key:
-        paths = [p for p in paths if isinstance(read_json(p, None), dict) and key in read_json(p, {})]
-    return bool(paths)
+    legacy = rule.get("contains")
+    if not (rx or key or legacy):
+        return True
+    for p in paths:
+        if time.monotonic() > deadline:
+            return False
+        if legacy and os.path.basename(p) != legacy[0]:
+            continue
+        text = head(p)
+        if legacy and legacy[1] not in text:
+            continue
+        if rx and not rx.search(text):
+            continue
+        if key:
+            try:
+                doc = json.loads(text)
+            except Exception:
+                continue
+            if not isinstance(doc, dict) or key not in doc:
+                continue
+        return True
+    return False
 
 
 def build_report(cwd):
@@ -129,11 +149,12 @@ def build_report(cwd):
         pass
 
     wanted = {m for r in rules for m in r.get("markers", [])}
-    files = scan(root, wanted)
+    deadline = time.monotonic() + TIME_BUDGET
+    files = scan(root, wanted, deadline)
     lines, need_markets = [], []
     for rule in rules:
         hits = [p for m in rule.get("markers", []) for p in files.get(m, [])]
-        if not hits or not matches(rule, hits):
+        if not hits or not matches(rule, hits, deadline):
             continue
         scope = rule.get("scope", "project")
         cmds = []
