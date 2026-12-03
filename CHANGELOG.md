@@ -13,13 +13,14 @@ Dedup against phxagents (`elixir-phoenix@oliver-kriska`) plus Linux fixes.
 ### Changed
 
 - **`elixir` 0.4.4 → 0.4.5**
-  - `post-edit-check.sh` no longer runs `mix format` on the edited file. phxagents' `format-elixir.sh` already checks formatting on every edit, and `pre-commit-unified.sh` checks it before a commit. Rewriting the file in a PostToolUse hook also raced the next Edit ("file modified since read"). Compile and the matching test stay; phxagents has no compile-on-edit.
-  - `prefer-test-json.sh` / `prefer-dialyzer-json.sh` rewrite only when `ex_unit_json` / `dialyzer_json` is a dep in `mix.exs`. Before, every bare `mix test` / `mix dialyzer` was rewritten, which broke phxagents' `/phx:verify` and its agents in repos without those deps ("task could not be found").
+  - `post-edit-check.sh` no longer rewrites the edited file with `mix format`. phxagents' `format-elixir.sh` already checks formatting on every edit, and `pre-commit-unified.sh` checks it before a commit. Rewriting the file in a PostToolUse hook also raced the next Edit ("file modified since read"). Where phxagents stays silent (session started outside the Mix project, e.g. a monorepo root), the hook runs a read-only `mix format --check-formatted`. Compile and the matching test stay; phxagents has no compile-on-edit.
+  - `prefer-test-json.sh` / `prefer-dialyzer-json.sh` rewrite only when `ex_unit_json` / `dialyzer_json` is a dep in `mix.exs`, and not when the command changes directory first (`cd …`, `mix -C`), since the dep check looks at the hook's cwd. Before, every bare `mix test` / `mix dialyzer` was rewritten, which broke phxagents' `/phx:verify` and its agents in repos without those deps ("task could not be found").
+  - `has_mix_dependency` ignores commented-out deps.
   - `pre-commit-unified.sh`: `sha256sum`, with `shasum -a 256` as fallback.
 - **`dep-audit` 0.1.0 → 0.1.1**: the 7-day watermark works on Linux. `date -j -f` is BSD-only, so on Linux the last-check date parsed as 0 and the audit ran at every session start. GNU `date -d` is now the fallback.
 - **`harness` 0.2.16 → 0.2.17**, **`elixir`**, **`dep-audit`**: `${CLAUDE_PLUGIN_ROOT}` is quoted in `hooks.json` (paths with spaces; `claude plugin validate --strict` passes).
 - **`tooling-suggest` 0.1.0 → 0.1.1**: Tauri v2 is detected by the top-level `identifier` (required in v2, nested in v1) instead of the optional `app` section.
-- `scripts/migrate-repos-deltahedge-to-zenhive.sh`: portable in-place edit instead of BSD `sed -i ''`.
+- `scripts/migrate-repos-deltahedge-to-zenhive.sh`: portable `sed -i.bak` instead of BSD `sed -i ''` (keeps the file mode); a failed edit is reported and not counted as applied.
 
 ### Kept on purpose (checked against phxagents)
 

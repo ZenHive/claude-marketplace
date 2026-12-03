@@ -2,8 +2,8 @@
 # Post-edit hook for Elixir files: compile with warnings-as-errors, run the
 # matching test file. Deterministic mechanics only — no style nudges, no
 # project-wide analyzers (those belong to the reviewer, CI and post-merge QA
-# per verification-policy.md). Formatting is not done here: phxagents'
-# format-elixir.sh checks it on edit, and pre-commit-unified.sh checks it
+# per verification-policy.md). The file is never rewritten: phxagents'
+# format-elixir.sh checks formatting on edit (step 0 covers where it can't), and pre-commit-unified.sh checks it
 # before a commit. Rewriting the file in a PostToolUse hook also races the
 # next Edit ("file modified since read").
 
@@ -29,6 +29,19 @@ parse_postedit_input || { emit_suppress_json; exit 0; }
 is_elixir_file "$HOOK_FILE_PATH" || { emit_suppress_json; exit 0; }
 PROJECT_ROOT=$(find_mix_project_root_from_file "$HOOK_FILE_PATH") || { emit_suppress_json; exit 0; }
 cd "$PROJECT_ROOT"
+
+# 0. Format check, read-only, only where phxagents' format-elixir.sh is silent:
+#    it checks only when the session's project dir itself has mix.exs, so a
+#    nested Mix project (monorepo root/backend/) would get no format feedback.
+if [[ ! -f "${CLAUDE_PROJECT_DIR:-$PWD}/mix.exs" ]]; then
+  set +e
+  FORMAT_OUTPUT=$(mix format --check-formatted "$HOOK_FILE_PATH" 2>&1)
+  FORMAT_EXIT=$?
+  set -e
+  if [[ $FORMAT_EXIT -ne 0 ]]; then
+    add_section "Format" "Not formatted: ${HOOK_FILE_PATH} (run mix format)\n$(truncate_output "$FORMAT_OUTPUT" 10 "mix format --check-formatted")"
+  fi
+fi
 
 # 1. Compile with warnings-as-errors (success is silent)
 set +e

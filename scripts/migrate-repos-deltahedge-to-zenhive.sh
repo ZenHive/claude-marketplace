@@ -64,8 +64,15 @@ for repo in "${REPOS[@]}"; do
 
     n=$(grep -c "@deltahedge" "$sf")
     if [[ "$APPLY" -eq 1 ]]; then
-      sed 's/@deltahedge/@zenhive/g' "$sf" > "$sf.tmp" && mv "$sf.tmp" "$sf"
-      echo "APPLY $sf — $n ref(s) renamed @deltahedge → @zenhive"
+      # -i.bak works with GNU and BSD sed and keeps the file's mode
+      if sed -i.bak 's/@deltahedge/@zenhive/g' "$sf"; then
+        rm -f "$sf.bak"
+        echo "APPLY $sf — $n ref(s) renamed @deltahedge → @zenhive"
+      else
+        echo "FAIL  $sf — sed failed, file unchanged (backup: $sf.bak)"
+        skipped=$((skipped + 1))
+        continue
+      fi
     else
       echo "DRY   $sf — would rename $n ref(s) @deltahedge → @zenhive"
       grep -o '"[a-zA-Z0-9_-]*@deltahedge"' "$sf" | sort | uniq -c | sed 's/^/        /'
