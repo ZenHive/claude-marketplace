@@ -51,7 +51,8 @@ phx_enabled() {
 #    already reports it: phxagents is enabled and the session's project dir
 #    itself has mix.exs (phx is silent for a nested Mix project such as
 #    monorepo-root/backend/, and absent without the plugin or under Cursor).
-if ! { [[ -f "$SESSION_DIR/mix.exs" ]] && phx_enabled; }; then
+#    ZENHIVE_FORCE_FORMAT_CHECK=1 (set by the Cursor adapter) always checks.
+if [[ "${ZENHIVE_FORCE_FORMAT_CHECK:-0}" == "1" ]] || ! { [[ -f "$SESSION_DIR/mix.exs" ]] && phx_enabled; }; then
   set +e
   FORMAT_OUTPUT=$(mix format --check-formatted "$HOOK_FILE_PATH" 2>&1)
   FORMAT_EXIT=$?
