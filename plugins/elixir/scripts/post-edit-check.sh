@@ -31,10 +31,27 @@ PROJECT_ROOT=$(find_mix_project_root_from_file "$HOOK_FILE_PATH") || { emit_supp
 SESSION_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"  # before cd: the dir phxagents' format check looks at
 cd "$PROJECT_ROOT"
 
-# 0. Format check, read-only, only where phxagents' format-elixir.sh is silent:
-#    it checks only when the session's project dir itself has mix.exs, so a
-#    nested Mix project (monorepo root/backend/) would get no format feedback.
-if [[ ! -f "$SESSION_DIR/mix.exs" ]]; then
+# phxagents (elixir-phoenix@<marketplace>) enabled in the effective settings?
+# Precedence user < project < local, like Claude Code. Any error -> "no".
+phx_enabled() {
+  command -v jq >/dev/null 2>&1 || return 1
+  local cfg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" v f files=()
+  for f in "$cfg/settings.json" "$SESSION_DIR/.claude/settings.json" \
+           "$SESSION_DIR/.claude/settings.local.json"; do
+    [[ -f "$f" ]] && files+=("$f")
+  done
+  [[ ${#files[@]} -gt 0 ]] || return 1
+  v=$(jq -rs '[.[] | .enabledPlugins // {} | to_entries[]
+               | select(.key | startswith("elixir-phoenix@"))] | last | .value // false' \
+        "${files[@]}" 2>/dev/null) || return 1
+  [[ "$v" == "true" ]]
+}
+
+# 0. Format check, read-only. Skipped only where phxagents' format-elixir.sh
+#    already reports it: phxagents is enabled and the session's project dir
+#    itself has mix.exs (phx is silent for a nested Mix project such as
+#    monorepo-root/backend/, and absent without the plugin or under Cursor).
+if ! { [[ -f "$SESSION_DIR/mix.exs" ]] && phx_enabled; }; then
   set +e
   FORMAT_OUTPUT=$(mix format --check-formatted "$HOOK_FILE_PATH" 2>&1)
   FORMAT_EXIT=$?

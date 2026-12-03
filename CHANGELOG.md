@@ -13,7 +13,7 @@ Dedup against phxagents (`elixir-phoenix@oliver-kriska`) plus Linux fixes.
 ### Changed
 
 - **`elixir` 0.4.4 → 0.4.5**
-  - `post-edit-check.sh` no longer rewrites the edited file with `mix format`. phxagents' `format-elixir.sh` already checks formatting on every edit, and `pre-commit-unified.sh` checks it before a commit. Rewriting the file in a PostToolUse hook also raced the next Edit ("file modified since read"). Where phxagents stays silent (session started outside the Mix project, e.g. a monorepo root), the hook runs a read-only `mix format --check-formatted`. Compile and the matching test stay; phxagents has no compile-on-edit.
+  - `post-edit-check.sh` no longer rewrites the edited file with `mix format`. phxagents' `format-elixir.sh` already checks formatting on every edit, and `pre-commit-unified.sh` checks it before a commit. Rewriting the file in a PostToolUse hook also raced the next Edit ("file modified since read"). Where phxagents does not report it (plugin not enabled, Cursor adapter, or session started outside the Mix project such as a monorepo root), the hook runs a read-only `mix format --check-formatted`. Compile and the matching test stay; phxagents has no compile-on-edit.
   - `prefer-test-json.sh` / `prefer-dialyzer-json.sh` rewrite only when `ex_unit_json` / `dialyzer_json` is a dep in `mix.exs`, and not when the command changes directory first (`cd …`, `mix -C`), since the dep check looks at the hook's cwd. Before, every bare `mix test` / `mix dialyzer` was rewritten, which broke phxagents' `/phx:verify` and its agents in repos without those deps ("task could not be found").
   - `has_mix_dependency` ignores commented-out deps.
   - `pre-commit-unified.sh`: `sha256sum`, with `shasum -a 256` as fallback.
