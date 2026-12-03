@@ -37,7 +37,8 @@ if [[ -z "$FILE_PATH" || "$FILE_PATH" == "null" ]]; then
 fi
 
 INNER_OUT=""
-INNER_OUT=$(echo "$CLAUDE_JSON" | "$INNER_HOOK")
+# Cursor never runs phxagents' format hook: force the read-only format check.
+INNER_OUT=$(echo "$CLAUDE_JSON" | ZENHIVE_FORCE_FORMAT_CHECK=1 "$INNER_HOOK")
 
 if ! echo "$INNER_OUT" | jq -e . >/dev/null 2>&1; then
   echo '{}'

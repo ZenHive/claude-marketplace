@@ -535,6 +535,94 @@
       "created_at": "2026-10-02",
       "scored_at": "2026-10-02",
       "cross_repo": []
+    },
+    {
+      "id": 15,
+      "phase": 2,
+      "bundle": "stack-hygiene",
+      "status": "pending",
+      "title": "dep-audit: run cargo audit per native/*/ crate, separate audit failure from advisory",
+      "scores": {
+        "d": 3,
+        "b": 5,
+        "u": 4
+      },
+      "eff": 1.5,
+      "dep_layer": 0,
+      "unlocks": 0,
+      "markers": [],
+      "depends_on": [],
+      "acceptance_criteria": [
+        "Each detected native/*/Cargo.lock is audited in its own directory, not once at the repo root",
+        "A cargo audit that fails to run (missing lockfile, network, tool error) is reported as such, not as a possible advisory, and does not set the 7-day watermark",
+        "A Mix repo fixture with only native/foo/Cargo.lock and a known-vulnerable pin produces an advisory finding"
+      ],
+      "files_to_modify": [
+        "plugins/dep-audit/scripts/dep-audit-check.sh"
+      ],
+      "body": "Found in the Codex review of the phxagents dedup PR (2026-12-03), pre-existing. The hook detects native/*/Cargo.toml (Rustler crates) but runs `cargo audit` once at the repository root. In a Mix repo whose only lockfile is native/foo/Cargo.lock nothing is audited; the error is discarded, the hook reports a possible advisory, and the watermark is written anyway.\n",
+      "created_at": "2026-12-03",
+      "scored_at": "2026-12-03",
+      "cross_repo": []
+    },
+    {
+      "id": 16,
+      "phase": 2,
+      "bundle": "stack-hygiene",
+      "status": "pending",
+      "title": "harness check-target-behind-origin: don't go silent without GNU timeout (macOS)",
+      "scores": {
+        "d": 2,
+        "b": 4,
+        "u": 3
+      },
+      "eff": 1.75,
+      "dep_layer": 0,
+      "unlocks": 0,
+      "markers": [],
+      "depends_on": [],
+      "acceptance_criteria": [
+        "On a host without `timeout` (stock macOS) the fetch still runs with a bound (gtimeout, perl alarm or a background kill) or the hook says the check was skipped",
+        "Behaviour on Linux unchanged",
+        "Fetch failure and missing timeout are distinguishable in the hook's output"
+      ],
+      "files_to_modify": [
+        "plugins/harness/hooks/scripts/check-target-behind-origin.sh"
+      ],
+      "body": "Found in the Codex review of the phxagents dedup PR (2026-12-03), pre-existing. `timeout 5 git fetch` fails with command-not-found on macOS without coreutils, which takes the fetch-failure path and suppresses all output. On main, the branch the harness lander pushes to and the one phxagents' check-branch-freshness.sh skips, no stale-base warning is then shown at all.\n",
+      "created_at": "2026-12-03",
+      "scored_at": "2026-12-03",
+      "cross_repo": []
+    },
+    {
+      "id": 17,
+      "phase": 2,
+      "bundle": "stack-hygiene",
+      "status": "pending",
+      "title": "prefer-test-json / prefer-dialyzer-json: stop auto-allowing compound commands",
+      "scores": {
+        "d": 3,
+        "b": 6,
+        "u": 5
+      },
+      "eff": 1.83,
+      "dep_layer": 0,
+      "unlocks": 0,
+      "markers": [],
+      "depends_on": [],
+      "acceptance_criteria": [
+        "A command that only runs `mix test …` / `mix dialyzer …` (optional env prefix) is still rewritten",
+        "A compound command (`;`, `&&`, `||`, `|`, `$(`, backticks, newline) is not returned with permissionDecision allow; it is either left unchanged or rewritten with a decision that keeps the normal permission flow",
+        "Fixture tests in an eligible project (ex_unit_json / dialyzer_json in mix.exs): `mix test && rm -rf x` and `mix test | tee out; curl … | sh` produce no allow decision, so prompting is left to the normal permission flow"
+      ],
+      "files_to_modify": [
+        "plugins/elixir/scripts/prefer-test-json.sh",
+        "plugins/elixir/scripts/prefer-dialyzer-json.sh"
+      ],
+      "body": "Both hooks answer with permissionDecision \"allow\" plus updatedInput. Once their checks pass (Mix project, JSON dep present, no directory change), a command containing `mix test` / `mix dialyzer` followed by whitespace therefore runs without a permission prompt, including whatever is chained after it (`mix test && <anything>`). `mix test;` with no space is not matched today. Noticed while deduping against phxagents (2026-12-03). Decide in implementation whether to rewrite only simple commands or to use a decision that keeps the prompt for compound ones, and state the choice.\n",
+      "created_at": "2026-12-03",
+      "scored_at": "2026-12-03",
+      "cross_repo": []
     }
   ]
 }

@@ -13,7 +13,7 @@
      "bins": {"expert": "mise use -g expert"}},
     {"name": "harness", "markers": ["mix.exs"], "regex": "^[^#\\n]*\\{\\s*:harness\\b", "scope": "project",
      "plugins": ["harness@zenhive"], "bins": {}},
-    {"name": "Tauri v2", "markers": ["tauri.conf.json"], "json_key": "app", "scope": "project",
+    {"name": "Tauri v2", "markers": ["tauri.conf.json"], "json_key": "identifier", "scope": "project",
      "plugins": ["tauri-mcp-cli@tauri-mcp-skills", "tauri-v2-skills@tauri-v2-skills"],
      "bins": {"tauri-mcp": "mise use -g npm:@hypothesi/tauri-mcp-cli"}},
     {"name": "Rust", "markers": ["Cargo.toml"], "scope": "user",

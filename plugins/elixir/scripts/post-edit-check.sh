@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Post-edit hook for Elixir files: format the edited file, compile with
-# warnings-as-errors, run the matching test file. Deterministic mechanics
-# only — no style nudges, no project-wide analyzers (those belong to the
-# reviewer, CI and post-merge QA per verification-policy.md).
+# Post-edit hook for Elixir files: compile with warnings-as-errors, run the
+# matching test file. Deterministic mechanics only — no style nudges, no
+# project-wide analyzers (those belong to the reviewer, CI and post-merge QA
+# per verification-policy.md). The file is never rewritten: phxagents'
+# format-elixir.sh checks formatting on edit (step 0 covers where it can't), and pre-commit-unified.sh checks it
+# before a commit. Rewriting the file in a PostToolUse hook also races the
+# next Edit ("file modified since read").
 
 set -eo pipefail
 
@@ -25,18 +28,41 @@ read_hook_input
 parse_postedit_input || { emit_suppress_json; exit 0; }
 is_elixir_file "$HOOK_FILE_PATH" || { emit_suppress_json; exit 0; }
 PROJECT_ROOT=$(find_mix_project_root_from_file "$HOOK_FILE_PATH") || { emit_suppress_json; exit 0; }
+SESSION_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"  # before cd: the dir phxagents' format check looks at
 cd "$PROJECT_ROOT"
 
-# 1. Format the edited file (success is silent)
-set +e
-FORMAT_OUTPUT=$(mix format "$HOOK_FILE_PATH" 2>&1)
-FORMAT_EXIT=$?
-set -e
-if [[ $FORMAT_EXIT -ne 0 ]]; then
-  add_section "Format" "Error formatting file:\n${FORMAT_OUTPUT}"
+# phxagents (elixir-phoenix@<marketplace>) enabled in the effective settings?
+# Precedence user < project < local, like Claude Code. Any error -> "no".
+phx_enabled() {
+  command -v jq >/dev/null 2>&1 || return 1
+  local cfg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" v f files=()
+  for f in "$cfg/settings.json" "$SESSION_DIR/.claude/settings.json" \
+           "$SESSION_DIR/.claude/settings.local.json"; do
+    [[ -f "$f" ]] && files+=("$f")
+  done
+  [[ ${#files[@]} -gt 0 ]] || return 1
+  v=$(jq -rs '[.[] | .enabledPlugins // {} | to_entries[]
+               | select(.key | startswith("elixir-phoenix@"))] | last | .value // false' \
+        "${files[@]}" 2>/dev/null) || return 1
+  [[ "$v" == "true" ]]
+}
+
+# 0. Format check, read-only. Skipped only where phxagents' format-elixir.sh
+#    already reports it: phxagents is enabled and the session's project dir
+#    itself has mix.exs (phx is silent for a nested Mix project such as
+#    monorepo-root/backend/, and absent without the plugin or under Cursor).
+#    ZENHIVE_FORCE_FORMAT_CHECK=1 (set by the Cursor adapter) always checks.
+if [[ "${ZENHIVE_FORCE_FORMAT_CHECK:-0}" == "1" ]] || ! { [[ -f "$SESSION_DIR/mix.exs" ]] && phx_enabled; }; then
+  set +e
+  FORMAT_OUTPUT=$(mix format --check-formatted "$HOOK_FILE_PATH" 2>&1)
+  FORMAT_EXIT=$?
+  set -e
+  if [[ $FORMAT_EXIT -ne 0 ]]; then
+    add_section "Format" "Not formatted: ${HOOK_FILE_PATH} (run mix format)\n$(truncate_output "$FORMAT_OUTPUT" 10 "mix format --check-formatted")"
+  fi
 fi
 
-# 2. Compile with warnings-as-errors (success is silent)
+# 1. Compile with warnings-as-errors (success is silent)
 set +e
 COMPILE_OUTPUT=$(mix compile --warnings-as-errors 2>&1)
 COMPILE_EXIT=$?
@@ -46,7 +72,7 @@ if [[ $COMPILE_EXIT -ne 0 ]]; then
   add_section "Compile" "$COMPILE_TRUNCATED"
 fi
 
-# 3. Matching test: lib/foo.ex → test/foo_test.exs, or the edited test file itself
+# 2. Matching test: lib/foo.ex → test/foo_test.exs, or the edited test file itself
 CORRESPONDING_TEST=""
 if [[ "$HOOK_FILE_PATH" =~ _test\.exs$ ]]; then
   CORRESPONDING_TEST="$HOOK_FILE_PATH"

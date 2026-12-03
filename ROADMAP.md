@@ -34,8 +34,11 @@
 | Task 8 | ✅ | 🎁 **phxagents-adoption** · Catalog zenhive's existing hard-enforced hook rules as a named/numbered registry [D:3/B:4/U:5 → Eff:1.5?] 🚀 |
 | Task 9 | ✅ | 🎁 **skill-ref-hygiene** · Sweep stale `@deltahedge` marketplace-name refs in plugin README install blocks [D:2/B:3/U:4 → Eff:1.75?] 🚀 |
 | Task 10 | 🔄 | 🎁 **stack-hygiene** · Enable dep-audit@zenhive across the seven onchain-stack repos [D:3/B:5/U:6 → Eff:1.83?] 🚀 |
-| Task 11 | ⬜ | 🎁 **stack-hygiene** · pre-commit-unified: resolve the mix project from the staged files, not only from cwd / a leading `cd` [D:4/B:7/U:6 → Eff:1.62] 🚀 |
-| Task 12 | ⬜ | 🎁 **stack-hygiene** · sync-agents-md.sh: publish-exposure guard misfires on a one-line `files:` / `extras:` list [D:2/B:6/U:6 → Eff:3.0] 🎯 |
-| Task 13 | ⬜ | 🎁 **stack-hygiene** · sync-agents-md.sh: refuse to regress AGENTS.md when rendered on a host with stale includes [D:3/B:4/U:3 → Eff:1.17] 📋 |
-| Task 14 | ⬜ | 🎁 **skill-ref-hygiene** · Audit includes: move repo and package knowledge into the repos that own it [D:5/B:7/U:5 → Eff:1.2] 📋 |
+| Task 11 | ⬜ | 🎁 **stack-hygiene** · pre-commit-unified: resolve the mix project from the staged files, not only from cwd / a leading `cd` [D:4/B:7/U:6 → Eff:1.62?] 🚀 |
+| Task 12 | ⬜ | 🎁 **stack-hygiene** · sync-agents-md.sh: publish-exposure guard misfires on a one-line `files:` / `extras:` list [D:2/B:6/U:6 → Eff:3.0?] 🎯 |
+| Task 13 | ⬜ | 🎁 **stack-hygiene** · sync-agents-md.sh: refuse to regress AGENTS.md when rendered on a host with stale includes [D:3/B:4/U:3 → Eff:1.17?] 📋 |
+| Task 14 | ⬜ | 🎁 **skill-ref-hygiene** · Audit includes: move repo and package knowledge into the repos that own it [D:5/B:7/U:5 → Eff:1.2?] 📋 |
+| Task 15 | ⬜ | 🎁 **stack-hygiene** · dep-audit: run cargo audit per native/*/ crate, separate audit failure from advisory [D:3/B:5/U:4 → Eff:1.5] 🚀 |
+| Task 16 | ⬜ | 🎁 **stack-hygiene** · harness check-target-behind-origin: don't go silent without GNU timeout (macOS) [D:2/B:4/U:3 → Eff:1.75] 🚀 |
+| Task 17 | ⬜ | 🎁 **stack-hygiene** · prefer-test-json / prefer-dialyzer-json: stop auto-allowing compound commands [D:3/B:6/U:5 → Eff:1.83] 🚀 |
 <!-- TASKS:END -->

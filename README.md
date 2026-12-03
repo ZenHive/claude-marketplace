@@ -31,7 +31,7 @@ This marketplace supersedes the older `deltahedge` marketplace (`ZenHive/claude-
 |---|---|---|
 | `harness` | orchestration | `harness-driver` + `harness-workflow` skills, SessionStart stale-base guard. See `plugins/harness/README.md`. |
 | `workflow` | methodology | rmap substrate, D/B/U prioritization, task-as-prompt authoring, pickup / plan-and-file modes, worktrees, upstream PRs, onchain verification. Skills only. |
-| `elixir` | per-language | Four mechanic hooks (post-edit format/compile/matching test, pre-commit format/compile/unused-deps, destructive-command block, test.json / dialyzer.json rewrites) + skills for ZenHive's own Hex packages and conventions. See `plugins/elixir/README.md`. |
+| `elixir` | per-language | Four mechanic hooks (post-edit compile/matching test, pre-commit format/compile/unused-deps, destructive-command block, test.json / dialyzer.json rewrites) + skills for ZenHive's own Hex packages and conventions. See `plugins/elixir/README.md`. |
 | `elixir-volt` | per-language | JS-on-BEAM stack skills (oxc, quickbeam, popcorn, npm_ex). Skills only. |
 | `tools` | personal | CLI reference skills (himalaya, gloomberb). Skills only. |
 | `dep-audit` | hygiene | SessionStart dependency-advisory nag across Hex / Cargo / npm. |

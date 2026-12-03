@@ -57,12 +57,12 @@ is_elixir_file() {
   echo "$file_path" | grep -qE '\.(ex|exs)$'
 }
 
-# Check if a dependency exists in mix.exs
+# Check if a dependency exists in mix.exs (commented-out entries don't count)
 # Usage: has_mix_dependency "dialyxir" "$project_root" || exit 0
 has_mix_dependency() {
   local dep_name="$1"
   local project_root="$2"
-  grep -qE "\{:${dep_name}" "$project_root/mix.exs" 2>/dev/null
+  grep -qE "^[^#]*\{[[:space:]]*:${dep_name}([^a-z0-9_]|$)" "$project_root/mix.exs" 2>/dev/null
 }
 
 # Truncate output to max lines with message

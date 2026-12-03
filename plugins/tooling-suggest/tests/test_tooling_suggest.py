@@ -95,6 +95,10 @@ class ToolingSuggestTest(unittest.TestCase):
         self.assertTrue(out is None or "tauri-v2-skills" not in out["systemMessage"])
         write(os.path.join(self.repo, "src-tauri", "tauri.conf.json"), json.dumps({"app": {}, "identifier": "x"}))
         self.assertIn("tauri-v2-skills@tauri-v2-skills", self.run_hook()["systemMessage"])
+        # v2 config without the optional "app" section (identifier is required in v2, absent at top level in v1)
+        write(os.path.join(self.repo, "src-tauri", "tauri.conf.json"),
+              json.dumps({"$schema": "https://schema.tauri.app/config/2", "identifier": "com.example.app"}))
+        self.assertIn("tauri-v2-skills@tauri-v2-skills", self.run_hook()["systemMessage"])
 
     def test_lsp_rules_use_user_scope(self):
         write(os.path.join(self.repo, "go.mod"), "module x\n")

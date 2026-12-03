@@ -6,6 +6,30 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.9] — 2026-12-03
+
+Dedup against phxagents (`elixir-phoenix@oliver-kriska`) plus Linux fixes.
+
+### Changed
+
+- **`elixir` 0.4.4 → 0.4.5**
+  - `post-edit-check.sh` no longer rewrites the edited file with `mix format`. phxagents' `format-elixir.sh` already checks formatting on every edit, and `pre-commit-unified.sh` checks it before a commit. Rewriting the file in a PostToolUse hook also raced the next Edit ("file modified since read"). Where phxagents does not report it (plugin not enabled, Cursor adapter, or session started outside the Mix project such as a monorepo root), the hook runs a read-only `mix format --check-formatted`. Compile and the matching test stay; phxagents has no compile-on-edit.
+  - `prefer-test-json.sh` / `prefer-dialyzer-json.sh` rewrite only when `ex_unit_json` / `dialyzer_json` is a dep in `mix.exs`, and not when the command changes directory first (`cd …`, `mix -C`), since the dep check looks at the hook's cwd. Before, every bare `mix test` / `mix dialyzer` was rewritten, which broke phxagents' `/phx:verify` and its agents in repos without those deps ("task could not be found").
+  - `has_mix_dependency` ignores commented-out deps.
+  - `pre-commit-unified.sh`: `sha256sum`, with `shasum -a 256` as fallback.
+- **`dep-audit` 0.1.0 → 0.1.1**: the 7-day watermark works on Linux. `date -j -f` is BSD-only, so on Linux the last-check date parsed as 0 and the audit ran at every session start. GNU `date -d` is now the fallback.
+- **`harness` 0.2.16 → 0.2.17**, **`elixir`**, **`dep-audit`**: `${CLAUDE_PLUGIN_ROOT}` is quoted in `hooks.json` (paths with spaces; `claude plugin validate --strict` passes).
+- **`tooling-suggest` 0.1.0 → 0.1.1**: Tauri v2 is detected by the top-level `identifier` (required in v2, nested in v1) instead of the optional `app` section.
+- `scripts/migrate-repos-deltahedge-to-zenhive.sh`: portable `sed -i.bak` instead of BSD `sed -i ''` (copy with `cp -p`, edit, rename: keeps the file mode, no `.bak` collisions); a failed edit is reported, not counted as applied, and makes the script exit nonzero.
+
+### Kept on purpose (checked against phxagents)
+
+- `block-destructive-bash.sh`: no overlap with phxagents' `block-dangerous-ops.sh` (that one covers `ecto.reset/drop`, force-push, BEAM pattern kills, `MIX_ENV=prod`; ours covers `mix phx.server`, `deps.clean`, `mix clean`, `deps.unlock --all`, `rm -rf _build|deps`).
+- `harness` `check-target-behind-origin.sh`: fetches and compares against the branch's own upstream, including on `main`, where the harness lander pushes. phxagents' `check-branch-freshness.sh` skips `main`, does not fetch, and compares feature branches with `origin/main`.
+- `pre-commit-unified.sh`: phxagents has no commit gate.
+- `dep-audit`: complements phxagents' `deps-audit-gate.sh` (Hex only, at `mix deps.get`); ours checks Hex, Cargo and npm at session start.
+- Elixir skills: all cover ZenHive's own Hex packages or portfolio conventions (`@spec` on `defp`, ex_ast/ex_dna, setup), none duplicates a phxagents skill.
+
 ## [0.2.8] — 2026-12-03
 
 ### Added

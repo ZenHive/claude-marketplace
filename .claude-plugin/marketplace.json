@@ -5,7 +5,7 @@
   },
   "metadata": {
     "description": "ZenHive Claude Code plugins \u2014 harness orchestration, workflow/roadmap methodology, and per-language tooling for ZenHive's own packages, each plugin independently toggleable per repo",
-    "version": "0.2.8"
+    "version": "0.2.9"
   },
   "plugins": [
     {
@@ -26,7 +26,7 @@
     {
       "name": "elixir",
       "source": "./plugins/elixir",
-      "description": "Elixir/OTP development support \u2014 four mechanic hooks (post-edit format/compile/matching test, pre-commit format/compile/unused-deps gate, destructive-command block, test.json/dialyzer.json rewrites) plus skills for ZenHive's own Hex packages and conventions. Generic Elixir/Phoenix knowledge is phxagents' job.",
+      "description": "Elixir/OTP development support \u2014 four mechanic hooks (post-edit compile/matching test, pre-commit format/compile/unused-deps gate, destructive-command block, test.json/dialyzer.json rewrites) plus skills for ZenHive's own Hex packages and conventions. Generic Elixir/Phoenix knowledge is phxagents' job.",
       "repository": "https://github.com/ZenHive/claude-marketplace",
       "license": "MIT"
     },
