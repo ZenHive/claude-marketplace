@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/post-edit-check.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/post-edit-check.sh\"",
             "timeout": 60
           }
         ]
@@ -18,22 +18,22 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/block-destructive-bash.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/block-destructive-bash.sh\"",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/pre-commit-unified.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/pre-commit-unified.sh\"",
             "timeout": 120
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/prefer-test-json.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/prefer-test-json.sh\"",
             "timeout": 5
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/prefer-dialyzer-json.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/prefer-dialyzer-json.sh\"",
             "timeout": 5
           }
         ]

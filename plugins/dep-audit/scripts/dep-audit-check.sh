@@ -30,7 +30,7 @@ if [[ -f "$STATE" ]]; then
   last=$(grep -o '"checked_at"[[:space:]]*:[[:space:]]*"[0-9-]\{10\}"' "$STATE" 2>/dev/null \
           | grep -o '[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}' | head -1)
   if [[ -n "${last:-}" ]]; then
-    last_s=$(date -j -f "%Y-%m-%d" "$last" +%s 2>/dev/null || echo 0)
+    last_s=$(date -j -f "%Y-%m-%d" "$last" +%s 2>/dev/null || date -d "$last" +%s 2>/dev/null || echo 0)
     now_s=$(date +%s)
     days=$(( (now_s - last_s) / 86400 ))
     if [[ "$last_s" != "0" && "$days" -lt "$THRESHOLD_DAYS" ]]; then

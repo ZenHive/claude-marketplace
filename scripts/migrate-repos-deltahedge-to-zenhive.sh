@@ -64,7 +64,7 @@ for repo in "${REPOS[@]}"; do
 
     n=$(grep -c "@deltahedge" "$sf")
     if [[ "$APPLY" -eq 1 ]]; then
-      sed -i '' 's/@deltahedge/@zenhive/g' "$sf"
+      sed 's/@deltahedge/@zenhive/g' "$sf" > "$sf.tmp" && mv "$sf.tmp" "$sf"
       echo "APPLY $sf — $n ref(s) renamed @deltahedge → @zenhive"
     else
       echo "DRY   $sf — would rename $n ref(s) @deltahedge → @zenhive"

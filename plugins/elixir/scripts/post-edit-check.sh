@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Post-edit hook for Elixir files: format the edited file, compile with
-# warnings-as-errors, run the matching test file. Deterministic mechanics
-# only — no style nudges, no project-wide analyzers (those belong to the
-# reviewer, CI and post-merge QA per verification-policy.md).
+# Post-edit hook for Elixir files: compile with warnings-as-errors, run the
+# matching test file. Deterministic mechanics only — no style nudges, no
+# project-wide analyzers (those belong to the reviewer, CI and post-merge QA
+# per verification-policy.md). Formatting is not done here: phxagents'
+# format-elixir.sh checks it on edit, and pre-commit-unified.sh checks it
+# before a commit. Rewriting the file in a PostToolUse hook also races the
+# next Edit ("file modified since read").
 
 set -eo pipefail
 
@@ -27,16 +30,7 @@ is_elixir_file "$HOOK_FILE_PATH" || { emit_suppress_json; exit 0; }
 PROJECT_ROOT=$(find_mix_project_root_from_file "$HOOK_FILE_PATH") || { emit_suppress_json; exit 0; }
 cd "$PROJECT_ROOT"
 
-# 1. Format the edited file (success is silent)
-set +e
-FORMAT_OUTPUT=$(mix format "$HOOK_FILE_PATH" 2>&1)
-FORMAT_EXIT=$?
-set -e
-if [[ $FORMAT_EXIT -ne 0 ]]; then
-  add_section "Format" "Error formatting file:\n${FORMAT_OUTPUT}"
-fi
-
-# 2. Compile with warnings-as-errors (success is silent)
+# 1. Compile with warnings-as-errors (success is silent)
 set +e
 COMPILE_OUTPUT=$(mix compile --warnings-as-errors 2>&1)
 COMPILE_EXIT=$?
@@ -46,7 +40,7 @@ if [[ $COMPILE_EXIT -ne 0 ]]; then
   add_section "Compile" "$COMPILE_TRUNCATED"
 fi
 
-# 3. Matching test: lib/foo.ex → test/foo_test.exs, or the edited test file itself
+# 2. Matching test: lib/foo.ex → test/foo_test.exs, or the edited test file itself
 CORRESPONDING_TEST=""
 if [[ "$HOOK_FILE_PATH" =~ _test\.exs$ ]]; then
   CORRESPONDING_TEST="$HOOK_FILE_PATH"

@@ -63,7 +63,8 @@ cd "$PROJECT_ROOT"
 # Files are named <slug>.log and cleared at the start of every run.
 # =============================================================================
 
-TMP_DIR="/tmp/elixir-precommit/$(printf '%s' "$PROJECT_ROOT" | shasum -a 256 | cut -d' ' -f1)"
+if command -v sha256sum >/dev/null 2>&1; then _sha() { sha256sum; }; else _sha() { shasum -a 256; }; fi
+TMP_DIR="/tmp/elixir-precommit/$(printf '%s' "$PROJECT_ROOT" | _sha | cut -d' ' -f1)"
 mkdir -p "$TMP_DIR"
 rm -f "$TMP_DIR"/*.log 2>/dev/null || true
 

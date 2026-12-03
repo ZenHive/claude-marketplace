@@ -34,6 +34,11 @@ PROJECT_ROOT=$(find_mix_project_root_from_dir "$HOOK_CWD") || {
   exit 0
 }
 
+# Only rewrite where the JSON task exists. Without dialyzer_json in mix.exs the
+# rewritten command fails ("task could not be found"), e.g. when phxagents'
+# /phx:verify or its agents run the bare task in a repo that doesn't use it.
+has_mix_dependency "dialyzer_json" "$PROJECT_ROOT" || { emit_suppress_json; exit 0; }
+
 # Silently rewrite mix dialyzer → mix dialyzer.json, preserving any trailing args.
 # BSD-portable: [[:space:]] (macOS sed -E does not support \s).
 NEW_COMMAND=$(echo "$COMMAND" | sed -E 's/mix dialyzer([[:space:]]|$)/mix dialyzer.json\1/')

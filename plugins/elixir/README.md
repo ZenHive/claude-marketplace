@@ -26,10 +26,10 @@ reviewer, CI and post-merge QA per `~/.claude/includes/verification-policy.md`).
 
 | Hook | Event | Does |
 |---|---|---|
-| `post-edit-check.sh` | PostToolUse Edit/Write | `mix format <file>`, `mix compile --warnings-as-errors`, `mix test.json <matching test>` (lib/foo.ex → test/foo_test.exs, or the edited test itself; only when `ex_unit_json` is a dep). Silent on success. |
+| `post-edit-check.sh` | PostToolUse Edit/Write | `mix compile --warnings-as-errors`, `mix test.json <matching test>` (lib/foo.ex → test/foo_test.exs, or the edited test itself; only when `ex_unit_json` is a dep). Silent on success. No formatting: phxagents' `format-elixir.sh` checks it on edit, the pre-commit gate before a commit. |
 | `pre-commit-unified.sh` | PreToolUse Bash (`git commit`) | `mix format --check-formatted`, `mix compile --warnings-as-errors`, `mix deps.unlock --check-unused`. Denies the commit on failure; full output of each failing check is saved under `/tmp/elixir-precommit/<hash>/<check>.log` and the paths are in the deny message. Resolves the Mix project from `-C`, a leading `cd`, or cwd. |
 | `block-destructive-bash.sh` | PreToolUse Bash | Denies `mix phx.server` (server is always already running) and `mix deps.clean`, `mix clean`, `mix deps.unlock --all`, `rm -rf _build`, `rm -rf deps`. Allows `mix deps.unlock --check-unused` and `mix deps.compile <dep> --force`. |
-| `prefer-test-json.sh` / `prefer-dialyzer-json.sh` | PreToolUse Bash | Silently rewrites `mix test …` → `mix test.json …` and `mix dialyzer …` → `mix dialyzer.json …` via `updatedInput`, args preserved. |
+| `prefer-test-json.sh` / `prefer-dialyzer-json.sh` | PreToolUse Bash | Silently rewrites `mix test …` → `mix test.json …` and `mix dialyzer …` → `mix dialyzer.json …` via `updatedInput`, args preserved. Only when `ex_unit_json` / `dialyzer_json` is a dep in `mix.exs`; otherwise the bare task runs unchanged (phxagents' `/phx:verify` and agents call bare `mix test` / `mix dialyzer`). |
 
 ### Switching a hook off
 
