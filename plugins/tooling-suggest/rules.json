@@ -1,5 +1,5 @@
 {
-  "_comment": "Stack -> agent tooling. markers: file names searched up to 3 levels below the git root. contains: [file, substring] extra condition. scope: install scope suggested for plugins (project for stack plugins, user for LSPs that only fire per file type). bins: binary -> install hint. marketplaces: marketplace name -> repo, used to suggest `marketplace add` when unknown.",
+  "_comment": "Stack -> agent tooling. markers: file names searched up to 3 levels below the git root. regex: multiline regex one marker file must match (first 256 KiB). json_key: top-level key one marker file (JSON) must have. scope: install scope suggested for plugins (project for stack plugins, user for LSPs that only fire per file type). bins: binary -> install hint. marketplaces: marketplace name -> repo, used to suggest `marketplace add` when unknown.",
   "marketplaces": {
     "zenhive": "ZenHive/claude-marketplace",
     "oliver-kriska": "oliver-kriska/claude-elixir-phoenix",
@@ -11,9 +11,9 @@
     {"name": "Elixir", "markers": ["mix.exs"], "scope": "project",
      "plugins": ["elixir-phoenix@oliver-kriska", "elixir@zenhive", "dep-audit@zenhive", "elixir-lsp@elixir-agent-tools"],
      "bins": {"expert": "mise use -g expert"}},
-    {"name": "harness", "markers": ["mix.exs"], "contains": ["mix.exs", ":harness"], "scope": "project",
+    {"name": "harness", "markers": ["mix.exs"], "regex": "^[^#\\n]*\\{\\s*:harness\\b", "scope": "project",
      "plugins": ["harness@zenhive"], "bins": {}},
-    {"name": "Tauri v2", "markers": ["tauri.conf.json"], "scope": "project",
+    {"name": "Tauri v2", "markers": ["tauri.conf.json"], "json_key": "app", "scope": "project",
      "plugins": ["tauri-mcp-cli@tauri-mcp-skills", "tauri-v2-skills@tauri-v2-skills"],
      "bins": {"tauri-mcp": "mise use -g npm:@hypothesi/tauri-mcp-cli"}},
     {"name": "Rust", "markers": ["Cargo.toml"], "scope": "user",

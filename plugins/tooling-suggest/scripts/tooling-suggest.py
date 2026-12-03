@@ -1,24 +1,37 @@
 #!/usr/bin/env python3
-"""SessionStart: detect the stacks in this repo and suggest the matching agent tooling.
+"""SessionStart: detect the stacks in this repo and list missing agent tooling.
 
-Silent when everything that fits is already enabled (user, project or local scope),
-when a plugin is deliberately set to false in the project, or when it is listed in
-<root>/.claude/tooling-suggest-ignore. Never runs in $HOME or /. Opt-out: TOOLING_SUGGEST=0.
+Silent when everything that fits is already enabled, when a plugin is set to false in
+any settings scope (user, project, local), when a plugin id or binary is listed in
+<root>/.claude/tooling-suggest-ignore, in $HOME or /, or with TOOLING_SUGGEST=0.
 
-Rules live in ../rules.json. Personal extras: ~/.claude/tooling-suggest.json with the
-same shape ("rules" are appended, "marketplaces" merged).
+Rules live in ../rules.json. Personal extras: <config dir>/tooling-suggest.json with the
+same shape ("rules" are appended, "marketplaces" merged). The config dir is
+$CLAUDE_CONFIG_DIR, else ~/.claude.
 Never fails a session start: any error exits 0 silently.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import time
 
-HOME = os.path.expanduser("~")
 SKIP_DIRS = {"node_modules", "deps", "_build", "target", "vendor", "dist", "build"}
 MAX_DEPTH = 3
+MAX_DIRS = 4000       # hard cap on directories visited
+TIME_BUDGET = 3.0     # seconds for the whole scan
+READ_LIMIT = 256 * 1024
 PLUGIN_ROOT = os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def home():
+    return os.path.expanduser("~")
+
+
+def config_dir():
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(home(), ".claude")
 
 
 def read_json(path, default):
@@ -31,7 +44,7 @@ def read_json(path, default):
 
 def load_rules():
     base = read_json(os.path.join(PLUGIN_ROOT, "rules.json"), {"rules": [], "marketplaces": {}})
-    extra = read_json(os.path.join(HOME, ".claude", "tooling-suggest.json"), {})
+    extra = read_json(os.path.join(config_dir(), "tooling-suggest.json"), {})
     rules = list(base.get("rules", [])) + list(extra.get("rules", []))
     markets = dict(base.get("marketplaces", {}))
     markets.update(extra.get("marketplaces", {}))
@@ -49,54 +62,65 @@ def project_root(cwd):
     return cwd
 
 
-def scan(root):
-    """{file name: [paths]} for files up to MAX_DEPTH below root, skipping vendored/build dirs."""
+def scan(root, wanted):
+    """{marker name: [paths]} for marker files up to MAX_DEPTH below root, bounded in dirs and time."""
     found = {}
     base = root.rstrip("/").count("/")
+    deadline = time.monotonic() + TIME_BUDGET
+    visited = 0
     for dirpath, dirnames, filenames in os.walk(root):
+        visited += 1
+        if visited > MAX_DIRS or time.monotonic() > deadline:
+            break
         depth = dirpath.rstrip("/").count("/") - base
         if depth >= MAX_DEPTH:
             dirnames[:] = []
         else:
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")]
         for f in filenames:
-            found.setdefault(f, []).append(os.path.join(dirpath, f))
+            if f in wanted:
+                found.setdefault(f, []).append(os.path.join(dirpath, f))
     return found
 
 
-def enabled(path):
-    return read_json(path, {}).get("enabledPlugins", {}) or {}
+def effective_plugins(root):
+    """enabledPlugins merged by precedence: user < project < local."""
+    merged = {}
+    for path in (os.path.join(config_dir(), "settings.json"),
+                 os.path.join(root, ".claude", "settings.json"),
+                 os.path.join(root, ".claude", "settings.local.json")):
+        merged.update(read_json(path, {}).get("enabledPlugins", {}) or {})
+    return merged
 
 
-def file_contains(paths, needle):
-    for p in paths:
-        try:
-            with open(p, errors="ignore") as fh:
-                if needle in fh.read():
-                    return True
-        except Exception:
-            pass
-    return False
-
-
-def main():
-    if os.environ.get("TOOLING_SUGGEST") == "0":
-        return
+def head(path):
     try:
-        data = json.load(sys.stdin)
+        with open(path, errors="ignore") as fh:
+            return fh.read(READ_LIMIT)
     except Exception:
-        data = {}
-    cwd = data.get("cwd") or os.getcwd()
+        return ""
+
+
+def matches(rule, paths):
+    """Optional extra conditions on the marker files: 'regex' (multiline) and 'json_key' (top-level key)."""
+    rx = rule.get("regex")
+    if rx:
+        pat = re.compile(rx, re.MULTILINE)
+        paths = [p for p in paths if pat.search(head(p))]
+    key = rule.get("json_key")
+    if key:
+        paths = [p for p in paths if isinstance(read_json(p, None), dict) and key in read_json(p, {})]
+    return bool(paths)
+
+
+def build_report(cwd):
     root = project_root(cwd)
-    if os.path.realpath(root) in (os.path.realpath(HOME), "/"):
-        return
+    if os.path.realpath(root) in (os.path.realpath(home()), "/"):
+        return None
 
     rules, markets = load_rules()
-    user = enabled(os.path.join(HOME, ".claude", "settings.json"))
-    proj = {}
-    for f in ("settings.json", "settings.local.json"):
-        proj.update(enabled(os.path.join(root, ".claude", f)))
-    known = set(read_json(os.path.join(HOME, ".claude", "plugins", "known_marketplaces.json"), {}).keys())
+    plugins = effective_plugins(root)
+    known = set(read_json(os.path.join(config_dir(), "plugins", "known_marketplaces.json"), {}).keys())
     ignore = set()
     try:
         with open(os.path.join(root, ".claude", "tooling-suggest-ignore")) as fh:
@@ -104,22 +128,18 @@ def main():
     except Exception:
         pass
 
-    files = scan(root)
+    wanted = {m for r in rules for m in r.get("markers", [])}
+    files = scan(root, wanted)
     lines, need_markets = [], []
     for rule in rules:
         hits = [p for m in rule.get("markers", []) for p in files.get(m, [])]
-        if not hits:
-            continue
-        cond = rule.get("contains")
-        if cond and not file_contains(files.get(cond[0], []), cond[1]):
+        if not hits or not matches(rule, hits):
             continue
         scope = rule.get("scope", "project")
         cmds = []
         for pid in rule.get("plugins", []):
-            if pid in ignore or proj.get(pid) is False:
-                continue  # deliberately off
-            if proj.get(pid) is True or user.get(pid) is True:
-                continue
+            if pid in ignore or pid in plugins:
+                continue  # enabled (true) or deliberately off (false), in any scope
             market = pid.split("@", 1)[1] if "@" in pid else ""
             if market and market not in known and market in markets and market not in need_markets:
                 need_markets.append(market)
@@ -132,15 +152,27 @@ def main():
             lines += [f"  {c}" for c in cmds]
 
     if not lines:
-        return
+        return None
     if need_markets:
         lines = ["Marketplaces:"] + [f"  claude plugin marketplace add {markets[m]}" for m in need_markets] + lines
-    body = "\n".join(lines)
+    return root, "\n".join(lines)
+
+
+def main():
+    if os.environ.get("TOOLING_SUGGEST") == "0":
+        return
+    try:
+        data = json.load(sys.stdin)
+    except Exception:
+        data = {}
+    report = build_report(data.get("cwd") or os.getcwd())
+    if not report:
+        return
+    root, body = report
     msg = (f"tooling-suggest: agent tooling for this repo is not active yet ({root}):\n{body}\n"
            "Not wanted? Put the plugin id or binary name in .claude/tooling-suggest-ignore.")
-    ctx = ("tooling-suggest: stacks detected in this repo have agent tooling that is not enabled yet. "
-           "Mention it once and offer to run these commands, only with the user's consent "
-           "(project scope writes the repo's .claude/settings.json):\n" + body)
+    ctx = ("tooling-suggest (shown to the user at session start): missing agent tooling for "
+           f"the stacks detected in {root}:\n{body}")
     print(json.dumps({"systemMessage": msg,
                       "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": ctx}}))
 

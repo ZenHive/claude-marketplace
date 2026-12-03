@@ -17,17 +17,19 @@ From the git root, up to three directory levels deep, skipping `node_modules`, `
 | Stack | Marker | Suggests (scope) |
 |---|---|---|
 | Elixir | `mix.exs` | `elixir-phoenix@oliver-kriska`, `elixir@zenhive`, `dep-audit@zenhive`, `elixir-lsp@elixir-agent-tools` (project); binary `expert` |
-| harness | `mix.exs` containing `:harness` | `harness@zenhive` (project) |
-| Tauri v2 | `tauri.conf.json` | `tauri-mcp-cli@tauri-mcp-skills`, `tauri-v2-skills@tauri-v2-skills` (project); binary `tauri-mcp` |
+| harness | `mix.exs` with a `{:harness, …}` dep (commented-out lines don't count) | `harness@zenhive` (project) |
+| Tauri v2 | `tauri.conf.json` with a top-level `app` key (v1 configs use `tauri`) | `tauri-mcp-cli@tauri-mcp-skills`, `tauri-v2-skills@tauri-v2-skills` (project); binary `tauri-mcp` |
 | Rust / Go / TS-JS / Python | `Cargo.toml` / `go.mod` / `tsconfig.json`, `package.json` / `pyproject.toml`, `requirements.txt`, `setup.py` | the matching official LSP plugin (user scope, it only fires per file type); the language-server binary |
 
-A plugin counts as present when `enabledPlugins` has it set to `true` in `~/.claude/settings.json`, `<repo>/.claude/settings.json` or `<repo>/.claude/settings.local.json`. If a plugin's marketplace is not registered yet, the output starts with the `claude plugin marketplace add` command for it.
+A plugin is handled when it appears in `enabledPlugins` in any scope: user (`$CLAUDE_CONFIG_DIR/settings.json`, default `~/.claude`), project (`<repo>/.claude/settings.json`) or local (`<repo>/.claude/settings.local.json`). Local overrides project, and project overrides user. `true` means it is installed and `false` means it was switched off on purpose. Either way it is not suggested again. If a plugin's marketplace is not registered yet, the output starts with the `claude plugin marketplace add` command for it.
 
-The output goes to the user (`systemMessage`) and to Claude (`additionalContext`). Claude is told to offer the commands once and to run them only with the user's consent.
+The output goes to the user (`systemMessage`). Claude receives the same list as plain facts (`additionalContext`) with no instruction attached.
+
+The scan is bounded to 4,000 directories and 3 seconds, and only the first 256 KiB of a marker file is read.
 
 ## Staying quiet
 
-- A plugin set to `false` in the repo's settings counts as a deliberate choice and is never suggested.
+- A plugin set to `false` in any scope counts as a deliberate choice and is never suggested.
 - A plugin id or binary name listed in `<repo>/.claude/tooling-suggest-ignore` (one per line, `#` for comments) is not suggested.
 - Nothing runs in `$HOME` or `/`.
 - `TOOLING_SUGGEST=0` in the environment switches it off.
@@ -35,6 +37,6 @@ The output goes to the user (`systemMessage`) and to Claude (`additionalContext`
 
 ## Personal rules
 
-`~/.claude/tooling-suggest.json` uses the same shape as `rules.json`. Its `rules` are appended and its `marketplaces` are merged in.
+`$CLAUDE_CONFIG_DIR/tooling-suggest.json` (default `~/.claude/tooling-suggest.json`) uses the same shape as `rules.json`. Its `rules` are appended and its `marketplaces` are merged in.
 
-Requires `python3` and `git`.
+Requires `python3` (3.7 or later) and `git`. Tests: `python3 -I plugins/tooling-suggest/tests/test_tooling_suggest.py`.
