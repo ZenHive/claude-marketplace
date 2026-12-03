@@ -37,7 +37,7 @@ PROJECT_ROOT=$(find_mix_project_root_from_dir "$HOOK_CWD") || {
 # The dep check below looks at the hook's cwd. A command that changes directory
 # (`cd ../svc && mix test`, `mix -C`, `--cd`) may run the task elsewhere, so
 # leave it alone rather than guess.
-if echo "$COMMAND" | grep -qE '(^|[;&|(][[:space:]]*)(cd|pushd)[[:space:]]|mix[[:space:]]+-C|--cd[[:space:]=]'; then
+if echo "$COMMAND" | grep -qE '(^|[^[:alnum:]_./-])(cd|pushd)[[:space:]]|mix[[:space:]]+-C|--cd[[:space:]=]'; then
   emit_suppress_json
   exit 0
 fi

@@ -28,12 +28,13 @@ read_hook_input
 parse_postedit_input || { emit_suppress_json; exit 0; }
 is_elixir_file "$HOOK_FILE_PATH" || { emit_suppress_json; exit 0; }
 PROJECT_ROOT=$(find_mix_project_root_from_file "$HOOK_FILE_PATH") || { emit_suppress_json; exit 0; }
+SESSION_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"  # before cd: the dir phxagents' format check looks at
 cd "$PROJECT_ROOT"
 
 # 0. Format check, read-only, only where phxagents' format-elixir.sh is silent:
 #    it checks only when the session's project dir itself has mix.exs, so a
 #    nested Mix project (monorepo root/backend/) would get no format feedback.
-if [[ ! -f "${CLAUDE_PROJECT_DIR:-$PWD}/mix.exs" ]]; then
+if [[ ! -f "$SESSION_DIR/mix.exs" ]]; then
   set +e
   FORMAT_OUTPUT=$(mix format --check-formatted "$HOOK_FILE_PATH" 2>&1)
   FORMAT_EXIT=$?

@@ -20,7 +20,7 @@ Dedup against phxagents (`elixir-phoenix@oliver-kriska`) plus Linux fixes.
 - **`dep-audit` 0.1.0 → 0.1.1**: the 7-day watermark works on Linux. `date -j -f` is BSD-only, so on Linux the last-check date parsed as 0 and the audit ran at every session start. GNU `date -d` is now the fallback.
 - **`harness` 0.2.16 → 0.2.17**, **`elixir`**, **`dep-audit`**: `${CLAUDE_PLUGIN_ROOT}` is quoted in `hooks.json` (paths with spaces; `claude plugin validate --strict` passes).
 - **`tooling-suggest` 0.1.0 → 0.1.1**: Tauri v2 is detected by the top-level `identifier` (required in v2, nested in v1) instead of the optional `app` section.
-- `scripts/migrate-repos-deltahedge-to-zenhive.sh`: portable `sed -i.bak` instead of BSD `sed -i ''` (keeps the file mode); a failed edit is reported and not counted as applied.
+- `scripts/migrate-repos-deltahedge-to-zenhive.sh`: portable `sed -i.bak` instead of BSD `sed -i ''` (copy with `cp -p`, edit, rename: keeps the file mode, no `.bak` collisions); a failed edit is reported, not counted as applied, and makes the script exit nonzero.
 
 ### Kept on purpose (checked against phxagents)
 

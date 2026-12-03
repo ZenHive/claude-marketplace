@@ -50,7 +50,7 @@ fi
 # Retired micro-plugin ids that have NO zenhive equivalent — presence ⇒ refuse.
 STALE_RE='(credo|dialyzer|sobelow|ex_unit|git|doctor|core|mix_audit|precommit|ash|claude-md-includes)@deltahedge'
 
-changed=0 skipped=0
+changed=0 skipped=0 failed=0
 for repo in "${REPOS[@]}"; do
   for sf in "$repo/.claude/settings.json" "$repo/.claude/settings.local.json"; do
     [[ -f "$sf" ]] || continue
@@ -64,13 +64,15 @@ for repo in "${REPOS[@]}"; do
 
     n=$(grep -c "@deltahedge" "$sf")
     if [[ "$APPLY" -eq 1 ]]; then
-      # -i.bak works with GNU and BSD sed and keeps the file's mode
-      if sed -i.bak 's/@deltahedge/@zenhive/g' "$sf"; then
-        rm -f "$sf.bak"
+      # Portable (no sed -i): copy with mode (cp -p), write the edit into the
+      # copy, then rename over the original. Failure leaves the original as is.
+      tmp=$(mktemp "$sf.XXXXXX") || { echo "FAIL  $sf — mktemp"; failed=$((failed + 1)); continue; }
+      if cp -p "$sf" "$tmp" && sed 's/@deltahedge/@zenhive/g' "$sf" > "$tmp" && mv "$tmp" "$sf"; then
         echo "APPLY $sf — $n ref(s) renamed @deltahedge → @zenhive"
       else
-        echo "FAIL  $sf — sed failed, file unchanged (backup: $sf.bak)"
-        skipped=$((skipped + 1))
+        rm -f "$tmp"
+        echo "FAIL  $sf — edit failed, file unchanged"
+        failed=$((failed + 1))
         continue
       fi
     else
@@ -81,6 +83,6 @@ for repo in "${REPOS[@]}"; do
   done
 done
 
-echo "--- $( [[ $APPLY -eq 1 ]] && echo applied || echo would-change ): $changed file(s); skipped (manual): $skipped ---"
+echo "--- $( [[ $APPLY -eq 1 ]] && echo applied || echo would-change ): $changed file(s); skipped (manual): $skipped; failed: $failed ---"
 [[ "$APPLY" -eq 0 ]] && echo "(dry-run — re-run with --apply to write)"
-exit 0
+[[ "$failed" -eq 0 ]]
