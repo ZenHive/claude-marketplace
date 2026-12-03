@@ -1,0 +1,32 @@
+{
+  "_comment": "Stack -> agent tooling. markers: file names searched up to 3 levels below the git root. contains: [file, substring] extra condition. scope: install scope suggested for plugins (project for stack plugins, user for LSPs that only fire per file type). bins: binary -> install hint. marketplaces: marketplace name -> repo, used to suggest `marketplace add` when unknown.",
+  "marketplaces": {
+    "zenhive": "ZenHive/claude-marketplace",
+    "oliver-kriska": "oliver-kriska/claude-elixir-phoenix",
+    "elixir-agent-tools": "georgeguimaraes/elixir-agent-tools",
+    "tauri-mcp-skills": "hypothesi/mcp-server-tauri",
+    "tauri-v2-skills": "s-stude/claude-code-tauri-v2-skills"
+  },
+  "rules": [
+    {"name": "Elixir", "markers": ["mix.exs"], "scope": "project",
+     "plugins": ["elixir-phoenix@oliver-kriska", "elixir@zenhive", "dep-audit@zenhive", "elixir-lsp@elixir-agent-tools"],
+     "bins": {"expert": "mise use -g expert"}},
+    {"name": "harness", "markers": ["mix.exs"], "contains": ["mix.exs", ":harness"], "scope": "project",
+     "plugins": ["harness@zenhive"], "bins": {}},
+    {"name": "Tauri v2", "markers": ["tauri.conf.json"], "scope": "project",
+     "plugins": ["tauri-mcp-cli@tauri-mcp-skills", "tauri-v2-skills@tauri-v2-skills"],
+     "bins": {"tauri-mcp": "mise use -g npm:@hypothesi/tauri-mcp-cli"}},
+    {"name": "Rust", "markers": ["Cargo.toml"], "scope": "user",
+     "plugins": ["rust-analyzer-lsp@claude-plugins-official"],
+     "bins": {"rust-analyzer": "rustup component add rust-analyzer"}},
+    {"name": "Go", "markers": ["go.mod"], "scope": "user",
+     "plugins": ["gopls-lsp@claude-plugins-official"],
+     "bins": {"gopls": "mise use -g go:golang.org/x/tools/gopls"}},
+    {"name": "TypeScript/JS", "markers": ["tsconfig.json", "package.json"], "scope": "user",
+     "plugins": ["typescript-lsp@claude-plugins-official"],
+     "bins": {"typescript-language-server": "mise use -g npm:typescript-language-server npm:typescript"}},
+    {"name": "Python", "markers": ["pyproject.toml", "requirements.txt", "setup.py"], "scope": "user",
+     "plugins": ["pyright-lsp@claude-plugins-official"],
+     "bins": {"pyright-langserver": "mise use -g npm:pyright"}}
+  ]
+}

@@ -6,6 +6,12 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.8] — 2026-12-03
+
+### Added
+
+- **`tooling-suggest` 0.1.0**: new plugin with one SessionStart hook. It detects a repo's stacks and prints install commands for missing agent plugins and language-server binaries, and stays silent once they are enabled, set to false or listed in `.claude/tooling-suggest-ignore`. Rules are in `plugins/tooling-suggest/rules.json`.
+
 ## [0.2.7] — 2026-11-30
 
 ### Changed
