@@ -4,14 +4,14 @@
     "name": "ZenHive"
   },
   "metadata": {
-    "description": "ZenHive Claude Code plugins — harness orchestration, workflow/roadmap methodology, and per-language tooling for ZenHive's own packages, each plugin independently toggleable per repo",
-    "version": "0.2.7"
+    "description": "ZenHive Claude Code plugins \u2014 harness orchestration, workflow/roadmap methodology, and per-language tooling for ZenHive's own packages, each plugin independently toggleable per repo",
+    "version": "0.2.8"
   },
   "plugins": [
     {
       "name": "harness",
       "source": "./plugins/harness",
-      "description": "Language-agnostic orchestration surface for the harness OTP engine — drive the implement → review → land loop (rmap tasks, verified runs, cross-family grading) from any consuming repo. Skills: harness-driver (API/MCP contract), harness-workflow (the loop). Stale-base guard hook.",
+      "description": "Language-agnostic orchestration surface for the harness OTP engine \u2014 drive the implement \u2192 review \u2192 land loop (rmap tasks, verified runs, cross-family grading) from any consuming repo. Skills: harness-driver (API/MCP contract), harness-workflow (the loop). Stale-base guard hook.",
       "repository": "https://github.com/ZenHive/claude-marketplace",
       "license": "MIT",
       "homepage": "https://github.com/ZenHive/claude-marketplace"
@@ -19,35 +19,42 @@
     {
       "name": "workflow",
       "source": "./plugins/workflow",
-      "description": "Language-agnostic workflow and roadmap methodology — rmap substrate, D/B/U prioritization, task-as-prompt authoring, pickup / plan-and-file modes, worktree isolation, upstream contributions, layered Solidity/EVM verification. Skills: rmap, task-writing, roadmap-planning, task-driver, git-worktrees, upstream-pr-workflow, onchain-verification. Skills only.",
+      "description": "Language-agnostic workflow and roadmap methodology \u2014 rmap substrate, D/B/U prioritization, task-as-prompt authoring, pickup / plan-and-file modes, worktree isolation, upstream contributions, layered Solidity/EVM verification. Skills: rmap, task-writing, roadmap-planning, task-driver, git-worktrees, upstream-pr-workflow, onchain-verification. Skills only.",
       "repository": "https://github.com/ZenHive/claude-marketplace",
       "license": "MIT"
     },
     {
       "name": "elixir",
       "source": "./plugins/elixir",
-      "description": "Elixir/OTP development support — four mechanic hooks (post-edit format/compile/matching test, pre-commit format/compile/unused-deps gate, destructive-command block, test.json/dialyzer.json rewrites) plus skills for ZenHive's own Hex packages and conventions. Generic Elixir/Phoenix knowledge is phxagents' job.",
+      "description": "Elixir/OTP development support \u2014 four mechanic hooks (post-edit format/compile/matching test, pre-commit format/compile/unused-deps gate, destructive-command block, test.json/dialyzer.json rewrites) plus skills for ZenHive's own Hex packages and conventions. Generic Elixir/Phoenix knowledge is phxagents' job.",
       "repository": "https://github.com/ZenHive/claude-marketplace",
       "license": "MIT"
     },
     {
       "name": "elixir-volt",
       "source": "./plugins/elixir-volt",
-      "description": "JS-on-BEAM stack support — the Volt/Phoenix client-side toolchain and its npm hygiene. Skills: elixir-volt, oxc, quickbeam, popcorn, npm-ci-verify, npm-dep-analysis, npm-security-audit. Skills only, no hooks.",
+      "description": "JS-on-BEAM stack support \u2014 the Volt/Phoenix client-side toolchain and its npm hygiene. Skills: elixir-volt, oxc, quickbeam, popcorn, npm-ci-verify, npm-dep-analysis, npm-security-audit. Skills only, no hooks.",
       "repository": "https://github.com/ZenHive/claude-marketplace",
       "license": "MIT"
     },
     {
       "name": "tools",
       "source": "./plugins/tools",
-      "description": "Personal/utility CLI-usage reference skills — not tied to a development process or a specific language. Skills: himalaya, gloomberb.",
+      "description": "Personal/utility CLI-usage reference skills \u2014 not tied to a development process or a specific language. Skills: himalaya, gloomberb.",
       "repository": "https://github.com/ZenHive/claude-marketplace",
       "license": "MIT"
     },
     {
       "name": "dep-audit",
       "source": "./plugins/dep-audit",
-      "description": "Ecosystem-detecting dependency-advisory nag — one shared SessionStart hook that checks a repo's pinned deps (Hex/mix.lock, Rust/Cargo.toml under native/, npm/package.json or npm_ex/npm.lock) for known advisories. Watermark-gated, non-blocking, silent when clean or when tooling is absent.",
+      "description": "Ecosystem-detecting dependency-advisory nag \u2014 one shared SessionStart hook that checks a repo's pinned deps (Hex/mix.lock, Rust/Cargo.toml under native/, npm/package.json or npm_ex/npm.lock) for known advisories. Watermark-gated, non-blocking, silent when clean or when tooling is absent.",
+      "repository": "https://github.com/ZenHive/claude-marketplace",
+      "license": "MIT"
+    },
+    {
+      "name": "tooling-suggest",
+      "source": "./plugins/tooling-suggest",
+      "description": "Stack-detecting setup nag \u2014 one SessionStart hook that detects a repo's stacks (Elixir, harness, Tauri, Rust, Go, TS/JS, Python) and prints the install commands for missing agent plugins (zenhive, phxagents, Expert LSP, Tauri, official LSPs) and language-server binaries. Silent when everything is enabled, deliberately disabled, or ignored.",
       "repository": "https://github.com/ZenHive/claude-marketplace",
       "license": "MIT"
     }

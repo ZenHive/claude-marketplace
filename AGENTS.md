@@ -199,7 +199,7 @@ Hitting a wall and silently moving to easier work is the failure. Deferring, ski
 
 ## What this is
 
-A single Claude Code **marketplace** (`zenhive`) distributing six **independent
+A single Claude Code **marketplace** (`zenhive`) distributing seven **independent
 plugins**. A marketplace is the distribution unit; a plugin is the isolation
 unit. Per-repo configurability comes from enabling/disabling plugins in
 `enabledPlugins`, not from drawing marketplace boundaries. See `README.md` for

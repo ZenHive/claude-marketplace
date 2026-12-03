@@ -23,7 +23,7 @@ plugin.
 The `elixir` plugin's hooks are deterministic mechanics (format, compile,
 matching test, commit gate, destructive-command block, test.json/dialyzer.json
 rewrites) and carry no rule IDs — they run a tool and report its output. The
-same holds for `harness`'s stale-base guard and `dep-audit`'s advisory nag.
+same holds for `harness`'s stale-base guard, `dep-audit`'s advisory nag and `tooling-suggest`'s setup nag.
 
 ## Retired
 

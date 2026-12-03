@@ -35,6 +35,7 @@ This marketplace supersedes the older `deltahedge` marketplace (`ZenHive/claude-
 | `elixir-volt` | per-language | JS-on-BEAM stack skills (oxc, quickbeam, popcorn, npm_ex). Skills only. |
 | `tools` | personal | CLI reference skills (himalaya, gloomberb). Skills only. |
 | `dep-audit` | hygiene | SessionStart dependency-advisory nag across Hex / Cargo / npm. |
+| `tooling-suggest` | hygiene | SessionStart stack detection that prints install commands for missing agent plugins and language servers and stays silent when they are present. See `plugins/tooling-suggest/README.md`. |
 
 `workflow`, `elixir-volt` and `tools` carry no hooks and are safe to enable globally. Full skill catalog: `SKILLS.md`. Hook rule IDs: `HOOK-RULES.md`.
 

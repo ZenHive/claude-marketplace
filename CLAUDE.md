@@ -9,7 +9,7 @@ Code plugin marketplace (`ZenHive/claude-marketplace`, default branch `main`).
 
 ## What this is
 
-A single Claude Code **marketplace** (`zenhive`) distributing six **independent
+A single Claude Code **marketplace** (`zenhive`) distributing seven **independent
 plugins**. A marketplace is the distribution unit; a plugin is the isolation
 unit. Per-repo configurability comes from enabling/disabling plugins in
 `enabledPlugins`, not from drawing marketplace boundaries. See `README.md` for
