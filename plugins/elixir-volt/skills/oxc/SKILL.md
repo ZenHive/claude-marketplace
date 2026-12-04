@@ -10,7 +10,7 @@ allowed-tools: Read, Bash, Grep, Glob
 
 Rust NIF bindings for the [OXC](https://oxc.rs) toolchain. Parses, transforms, minifies, and bundles JS/TS on the BEAM — no Node.js.
 
-**Min version: `{:oxc, "~> 0.17"}` (accurate through 0.17.8).** The atom-keyed AST contract: `:type`/`:kind` values are snake_case atoms (`:import_declaration`, not `"ImportDeclaration"`); error tuples are `{:error, [%{message: String.t()}]}`; bang functions raise `OXC.Error`. Source-taking APIs accept `iodata()` across parse / transform / minify / collect_imports / lint / format / patch_string / virtual bundle inputs. Surface includes `OXC.codegen/1,!`, `OXC.bind/2`/`splice/3` (placeholder templating), `OXC.transform_many/2` (parallel via rayon), `OXC.Format` (oxfmt as a separate Rust NIF — Prettier-compatible, ~30× faster, ships `:sort_imports` and `:sort_tailwindcss` plugins), `OXC.Lint` (oxlint's 650+ rules, custom Elixir rules via `OXC.Lint.Rule`, and `tsgolint`-backed type-aware mode with `:env`/`:globals` support as of 0.17.6), the full Rolldown (1.1+) bundle option surface (`:external`, `:exports`, `:preserve_entry_signatures`, `:conditions`, `:main_fields`, `:modules`, `:module_types`, `:cwd`), and `OXC.Bundle` (composable pipeline for multi-entry builds returning all chunks and assets via `OXC.Bundle.Result`). `OXC.bundle/2` accepts either a filesystem entry path (string) or a virtual `[{filename, source}]` project (single-entry convenience). `OXC.select/3` extracts lightweight parser events (8 selector atoms — `:import_sources`, `:asset_urls`, `:workers`, `:glob_imports`, `:require_calls`, and more) without allocating a full AST. `parse/3` with `:native` returns an opaque `OXC.NativeProgram.t()` for pipelines that only need `parse → splice → codegen` without intermediate Elixir-side AST inspection (added 0.17.7). The low-level `OXC.Native` NIF surface is public (rarely needed — use the `OXC` wrapper).
+**Min version: `{:oxc, "~> 0.19"}` (accurate through 0.19.0).** The atom-keyed AST contract: `:type`/`:kind` values are snake_case atoms (`:import_declaration`, not `"ImportDeclaration"`); error tuples are `{:error, [OXC.Diagnostic.t()]}` where each diagnostic is a `Code.diagnostic`-compatible map with `file`, `severity`, `message`, 1-based `position`, `span`, and optional `rule`/`labels`/`fixes`/`suggestions` fields; bang functions raise `OXC.Error` (message format: `file:line:column: message`). Source-taking APIs accept `iodata()` across parse / transform / minify / collect_imports / lint / format / patch_string / virtual bundle inputs. Surface includes `OXC.codegen/1,!`, `OXC.bind/2`/`splice/3` (placeholder templating), `OXC.transform_many/2` (parallel via rayon), `OXC.isolated_declarations/3,!` (emit `.d.ts` without type checker, new in 0.19.0), `OXC.Format` (oxfmt as a separate Rust NIF — Prettier-compatible, ~30× faster, ships `:sort_imports` and `:sort_tailwindcss` plugins), `OXC.Lint` (oxlint's 650+ rules, custom Elixir rules via `OXC.Lint.Rule`, and `tsgolint`-backed type-aware mode with `:env`/`:globals` support; `:plugins` and `:env` take **string names** as of 0.18.0), `OXC.Diagnostic` (new in 0.18.0 — all errors and findings use `Code.diagnostic`-compatible maps; `OXC.Lint.TypeAware.Diagnostic` removed), `OXC.Lint.type_aware_rules/1` (new in 0.18.1), the full Rolldown (1.1+) bundle option surface (`:external`, `:exports`, `:preserve_entry_signatures`, `:conditions`, `:main_fields`, `:modules`, `:module_types`, `:cwd`), and `OXC.Bundle` (composable pipeline for multi-entry builds returning all chunks and assets via `OXC.Bundle.Result`). `OXC.bundle/2` accepts either a filesystem entry path (string) or a virtual `[{filename, source}]` project (single-entry convenience). `OXC.select/3` extracts lightweight parser events (8 selector atoms — `:import_sources`, `:asset_urls`, `:workers`, `:glob_imports`, `:require_calls`, and more) without allocating a full AST. `parse/3` with `:native` returns an opaque `OXC.NativeProgram.t()` for pipelines that only need `parse → splice → codegen` without intermediate Elixir-side AST inspection (added 0.17.7). The low-level `OXC.Native` NIF surface is public (rarely needed — use the `OXC` wrapper).
 
 **Does NOT cover:** runtime JS execution (→ QuickBEAM), installing npm packages (→ `mix npm.install`), frontend build + HMR (→ Volt).
 
@@ -69,6 +69,38 @@ native = OXC.parse!(source, "file.ts", :native)
   sourcemap: true            # generate source map
 )
 ```
+
+### Isolated Declarations — `.d.ts` Without a Type Checker (0.19.0+)
+
+`OXC.isolated_declarations/3` emits TypeScript type declarations (`.d.ts`) from a source file in a single pass — no `tsc` or type-checker invocation. Implements the TypeScript `--isolatedDeclarations` semantics: exported declarations that lack explicit types cause TS9007-family errors rather than being silently inferred.
+
+```elixir
+source = """
+export const answer: number = 42;
+export function greet(name: string): string { return `Hello, ${name}`; }
+"""
+
+{:ok, dts} = OXC.isolated_declarations(source, "lib.ts")
+# => "export declare const answer: number;\nexport declare function greet(name: string): string;\n"
+
+# Options
+{:ok, dts} = OXC.isolated_declarations(source, "lib.ts",
+  strip_internal: true,  # omit declarations with @internal JSDoc tag
+  sourcemap: true        # returns %{code: dts, sourcemap: ...} instead of string
+)
+
+# Bang variant — raises OXC.Error on parse/declaration errors
+dts = OXC.isolated_declarations!(source, "lib.ts")
+```
+
+**Options:**
+
+| Option | Default | Description |
+|---|---|---|
+| `:strip_internal` | `false` | Omit declarations tagged `@internal` in JSDoc |
+| `:sourcemap` | `false` | Return `%{code: dts, sourcemap: map}` instead of a plain string |
+
+**Key constraint:** exported values whose types must be inferred (no explicit annotation) fail with TS9007-family errors. Annotate all public API before calling this.
 
 ### Codegen
 
@@ -402,23 +434,30 @@ end)
 
 ### Lint
 
-`OXC.Lint` wraps oxlint (650+ rules, Rust-speed) and lets you add Elixir-side custom rules that walk the same atom-keyed AST `OXC.parse/2` returns.
+`OXC.Lint` wraps oxlint (650+ rules, Rust-speed) and lets you add Elixir-side custom rules that walk the same atom-keyed AST `OXC.parse/2` returns. All findings are `OXC.Diagnostic.t()` / `Code.diagnostic`-compatible maps (0.18.0+).
 
 ```elixir
-# Built-ins only — severity is :allow | :warn | :deny
+# Built-ins only — severity options are :allow | :warn | :deny
+# plugins and env take STRING names (not atoms) as of 0.18.0
 {:ok, diags} = OXC.Lint.run(source, "app.tsx",
-  plugins: [:react, :typescript],
+  plugins: ["react", "typescript"],
   rules: %{"no-debugger" => :deny, "no-console" => :warn}
 )
 
 # Bang variant — raises OXC.Error on parse failure, returns diags list directly
 diags = OXC.Lint.run!(source, "app.tsx", rules: %{"no-debugger" => :deny})
 
-# Diagnostic shape (rule is namespaced — "eslint(no-debugger)"):
-# %{rule: "eslint(no-debugger)", severity: :deny, message: "...",
-#   span: {start, end}, labels: [{s, e}], help: String.t() | nil}
+# Diagnostic shape — Code.diagnostic compatible (OXC.Diagnostic), added 0.18.0:
+# %{file: String.t(), severity: :error | :warning, message: String.t(),
+#   position: {line, col},      # 1-based
+#   span: ...,                  # byte offsets
+#   rule: "eslint(no-debugger)" | nil,  # namespaced rule name
+#   labels: [...] | nil,
+#   fixes: [...] | nil,         # present when fix: true
+#   suggestions: [...] | nil}
 
 # Custom Elixir rules — module implements OXC.Lint.Rule (meta/0 + run/2)
+# Custom rule findings use AST start/end offsets (not span: {s,e}) as of 0.18.0
 {:ok, diags} = OXC.Lint.run(source, "app.ts",
   custom_rules: [{MyApp.NoConsoleLog, :warn}]
 )
@@ -429,23 +468,25 @@ diags = OXC.Lint.run!(source, "app.tsx", rules: %{"no-debugger" => :deny})
 | Option | Description | Added |
 |--------|-------------|-------|
 | `:rules` | `%{rule_name => :allow\|:warn\|:deny}` | — |
-| `:plugins` | List of plugin atoms | — |
+| `:plugins` | List of plugin name **strings**, e.g. `["react", "jsx-a11y"]` (0.18.0: was atoms) | — |
 | `:fix` | Compute suggested fixes (default: `false`) | — |
 | `:globals` | `%{name => :readonly\|:writable\|:off}` — declare global variable access | 0.17.5 |
-| `:env` | `[:browser, :node, ...]` or `%{"browser" => true}` — enable oxlint environments | 0.17.6 |
+| `:env` | `["browser", "node", ...]` — enable oxlint environments (0.18.0: strings, was atoms/map) | 0.17.6 |
 | `:custom_rules` | `[{module, severity}]` — Elixir rules implementing `OXC.Lint.Rule` | — |
 | `:settings` | Map passed to custom rule context | — |
 | `:type_aware` | `true` — TypeScript type-aware rules via tsgolint (`run/2` only) | — |
 | `:tsgolint` | Path to tsgolint executable | — |
 
-Plugin atoms: `:react`, `:typescript`, `:unicorn`, `:import`, `:jsdoc`, `:jest`, `:vitest`, `:jsx_a11y`, `:nextjs`, `:react_perf`, `:promise`, `:node`, `:vue`, `:oxc`. Default is oxlint's correctness set (no plugin flag needed for rules like `no-debugger`).
+Plugin name strings: `"react"`, `"typescript"`, `"unicorn"`, `"import"`, `"jsdoc"`, `"jest"`, `"vitest"`, `"jsx-a11y"`, `"nextjs"`, `"react-perf"`, `"promise"`, `"node"`, `"vue"`, `"oxc"`. Default is oxlint's correctness set (no plugin flag needed for rules like `no-debugger`). Unknown plugin names raise an error (0.18.0+).
+
+**`OXC.Lint.type_aware_rules/1`** (0.18.1) — returns the list of type-aware rules that will be forwarded to `tsgolint`, given the active rule and plugin configuration. Use to group files by their active type-aware rules before dispatching parallel lint runs.
 
 **Type-aware linting (`type_aware: true`)** — runs through `tsgolint` headless mode for rules that need TypeScript type information. Accepts a file list plus the project's tsconfig and emits normalized diagnostics with fixes and suggestions in the same shape as parse-only output.
 
 ```elixir
 {:ok, diags} = OXC.Lint.run(file_list, "tsconfig.json",
   type_aware: true,
-  type_check: true,           # run tsgolint's type-check phase
+  type_check: true,           # run tsgolint's type-check phase (diags reported as :error)
   source_overrides: %{"src/x.ts" => override_source},
   rules: %{"no-floating-promises" => :deny}
 )
@@ -453,7 +494,7 @@ Plugin atoms: `:react`, `:typescript`, `:unicorn`, `:import`, `:jsdoc`, `:jest`,
 
 Nonzero `tsgolint` exits — including panics from unsupported input files — surface as `{:error, ...}` with stderr captured. Empty or malformed `tsgolint` output is reported as an error rather than silently treated as a clean run.
 
-Category filters (e.g. `rules: %{"correctness" => :deny}`) honor the configured severity instead of always reporting `:warn`.
+Category filters (e.g. `rules: %{"correctness" => :deny}`) correctly select type-aware rules from enabled plugins (fixed 0.18.1). Rule application order: `all` settings first, then categories, then individual rules — individual rules always win (fixed 0.18.1).
 
 ### Recipes
 
@@ -495,6 +536,19 @@ Enum.find(object_node.properties, fn p ->
 end)
 ```
 
+**Generate `.d.ts` for a library module (0.19.0+):**
+```elixir
+# Emit declarations for all files — annotate exported values first or you'll get TS9007 errors
+dts_files =
+  Path.wildcard("lib/**/*.ts")
+  |> Enum.map(fn path ->
+    source = File.read!(path)
+    {:ok, dts} = OXC.isolated_declarations(source, path)
+    dts_path = String.replace(path, ~r/\.ts$/, ".d.ts")
+    {dts_path, dts}
+  end)
+```
+
 ### Error Handling
 
 ```elixir
@@ -508,8 +562,13 @@ try do
   OXC.parse!(source, "file.ts")
 rescue
   e in OXC.Error -> Logger.error(Exception.message(e))
+  # OXC.Error message format (0.18.0+): "file:line:column: message"
 end
 ```
+
+### Dependencies
+
+Requires `json_codec >= 0.3` (added 0.18.0). Add to `mix.exs` if not already present: `{:json_codec, "~> 0.3"}`.
 
 ### Common Pitfalls
 
@@ -525,6 +584,9 @@ end
 | `OXC.bind` `FunctionClauseError` | Passed a map `%{v: ...}` | Bindings must be a keyword list `[v: ...]` |
 | TS types vanish after `codegen` roundtrip | `codegen` emits JS, not TS | Expected — codegen is not an identity function on TS |
 | `parse/3` native program not accepted by `walk`/`collect` | Native program is opaque | Use `parse/2` when you need Elixir-side AST inspection |
+| `OXC.Lint.run` crashes on plugin atom | `:react` atom no longer accepted (0.18.0) | Pass string names: `plugins: ["react", "jsx-a11y"]` |
+| Category filter misses type-aware rules | Bug fixed in 0.18.1 | Update to `~> 0.18.1` |
+| `isolated_declarations` TS9007 errors | Exported value lacks explicit type annotation | Add explicit return type / type annotation to all exported declarations |
 
 ### DO NOT
 
@@ -535,6 +597,8 @@ end
 5. Don't use OXC to run JS — static analysis only. Use QuickBEAM for runtime.
 6. Don't use `OXC.bundle/2` for multi-entry builds — use `OXC.Bundle` pipeline to get all chunks and assets.
 7. Don't use `parse/3` with `:native` when you need `walk`, `postwalk`, `collect`, or `bind` — those require Elixir maps; `:native` is for splice-only pipelines.
+8. Don't use atom plugin names (`[:react, :typescript]`) — pass strings (`["react", "typescript"]`) as of 0.18.0.
+9. Don't call `isolated_declarations` on unannotated code expecting inference — it only uses the source file, not the type checker; unannotated exports are TS9007 errors.
 
 ### Performance
 

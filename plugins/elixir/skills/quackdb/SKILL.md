@@ -10,13 +10,13 @@ allowed-tools: Read, Bash, Grep, Glob
 
 OTP-supervised DuckDB via the Quack protocol: DBConnection client, Ecto adapter, native append APIs, Explorer dataframe writes, Geo/WKB spatial, query profiling, and DDL helpers (sequences, CHECK constraints).
 
-**Min version: `{:quackdb, "~> 0.5"}`.** Requires DuckDB 1.5.5+ with the `quack` extension. Managed binary auto-downloads on Linux/macOS; Windows support is incomplete.
+**Min version: `{:quackdb, "~> 0.7"}`.** Requires DuckDB 2.0 with the `quack` extension (Quack protocol v3; DuckDB 1.5.x is incompatible and will not serve this version). Managed binary auto-downloads on Linux/macOS; Windows support is incomplete.
 
-**Stability.** As of v0.5.26 QuackDB no longer labels itself experimental: protocol handling, the Ecto adapter and result shapes have been stable across many releases and are validated against real DuckDB in CI. Ecto coverage remains analytics-first.
+**Stability.** Protocol handling, the Ecto adapter and result shapes are stable and validated against real DuckDB in CI. Ecto coverage remains analytics-first.
 
 **Optional integrations activate when packages are present:** `{:ecto_sql, "~> 3.13"}`, `{:explorer, "~> 0.11"}`, `{:geo, "~> 4.1"}`.
 
-**Hex-published at v0.5.26.** Use `{:quackdb, "~> 0.5"}` — do NOT pin to 0.3.x (older readme snapshots show that).
+**Hex-published at v0.7.0.** Use `{:quackdb, "~> 0.7"}` — do NOT pin to 0.5.x or 0.3.x (mirror-site README snapshots are stale).
 
 **Caveat:** Unsupported vector/logical types raise at runtime. Ecto coverage is analytics-first; edge cases in OLTP-style operations are not guaranteed. QuackDB does not stage local files to remote servers.
 
@@ -28,22 +28,22 @@ OTP-supervised DuckDB via the Quack protocol: DBConnection client, Ecto adapter,
 
 ### Supervised Setup (Managed Binary)
 
-`QuackDB.Server.child_specs/1` generates both server and client child specs, auto-downloads the DuckDB binary with checksum verification, and injects a shared random token — nothing to wire manually.
+`QuackDB.Server.child_specs/1` generates both server and client child specs, auto-downloads the DuckDB 2.0 binary with checksum verification, and injects a shared random token — nothing to wire manually.
 
-As of v0.5.15, the server writes default boot SQL (including the generated token) to a temporary init file rather than embedding it in process arguments, so tokens no longer appear in `ps` output.
+Use `:rest_for_one` as the supervisor strategy when the server and client are siblings: the client restarts automatically when the server restarts.
+
+Stop a supervised server with `Supervisor.terminate_child/2`, not `GenServer.stop/1`. Stopping the server does not checkpoint — checkpoint explicitly before copying a database file.
+
+`boot_sql_source` option controls how startup SQL is delivered: `:init_file` (written to a temporary file, default since v0.5.15 — tokens are hidden from `ps` output) or `:cmd` (embedded in process arguments).
 
 As of v0.5.14, `INSTALL quack` runs idempotently before `LOAD quack` — the extension installs itself on first boot even when using a stock DuckDB binary.
-
-As of v0.5.18, the managed binary tracks DuckDB 1.5.4 (upgraded from 1.5.3).
-
-As of v0.5.19, the managed binary tracks DuckDB 1.5.5 (upgraded from 1.5.4); Mint is bumped to 1.9.3, fixing an HTTP/1 response-smuggling issue via sign-tolerant chunk-size parsing.
 
 As of v0.5.21, Mint is bumped to 1.10+, addressing CVE-2026-82728 and CVE-2026-82729 (HTTP/1 denial-of-service vulnerabilities). Daemon startup now reports exits promptly; database-lock conflicts are classified as `{:error, %QuackDB.Error{reason: :database_locked}}`.
 
 As of v0.5.21, `child_specs/1` accepts `client: {Module, options}` for pairing a local server with an Ecto Repo or custom client (the client must accept `:uri` and `:token` options):
 
 ```elixir
-# application.ex — pair with Ecto Repo
+# application.ex — pair with Ecto Repo; use :rest_for_one so client restarts with server
 children =
   QuackDB.Server.child_specs(
     server: [
@@ -63,10 +63,10 @@ children =
     client: [name: MyApp.QuackDB, pool_size: System.schedulers_online()]
   )
 
-Supervisor.start_link(children, strategy: :one_for_one)
+Supervisor.start_link(children, strategy: :rest_for_one)
 ```
 
-Server options of note: `:duckdb_options` (keyword args for DuckDB), `:settings` (per-session), `:global_settings` (global DuckDB params), `:attach_as` (attach a secondary DB as atom/string), `:recovery_mode` (`:no_wal_writes` or path), `:boot_sql` (startup SQL list).
+Server options of note: `:duckdb_options` (keyword args for DuckDB), `:settings` (per-session), `:global_settings` (global DuckDB params), `:attach_as` (attach a secondary DB as atom/string), `:recovery_mode` (`:no_wal_writes` or path), `:boot_sql` (startup SQL list), `:boot_sql_source` (`:init_file` or `:cmd`), `:wait` / `:wait_timeout` / `:poll_interval` (startup synchronization).
 
 Remote-only (no managed server):
 ```elixir
@@ -76,6 +76,8 @@ Remote-only (no managed server):
   receive_timeout: 30_000
 )
 ```
+
+Connection options: `:heartbeat_timeout` (default 60 s — each connection sends a heartbeat every third of the lease over a separate HTTP connection), `:client_id`, `:acknowledge_results`, `:fetch_retries` (default 1), `:copy_binaries` (default false), `:connect_timeout`, `:receive_timeout`, `:shutdown_timeout`, `:mint_options`.
 
 ---
 
@@ -116,6 +118,8 @@ QuackDB.column_batches(conn, "SELECT ...", [])
 |> Enum.each(&process_batch/1)
 ```
 
+Query option: `:inline_rows` — requests row data be inlined in the initial response rather than fetched separately.
+
 Result struct fields: `columns`, `rows`, `num_rows`, `command`, `connection_id`, `messages`, `metadata`. Results implement `Table.Reader` for Livebook.
 
 ---
@@ -131,6 +135,9 @@ Result struct fields: `columns`, `rows`, `num_rows`, `command`, `connection_id`,
 
 # Health check
 :ok = QuackDB.ping(conn)
+
+# Cancel an in-flight query
+QuackDB.cancel(conn, [], query_uuid: uuid)
 ```
 
 ---
@@ -146,6 +153,14 @@ QuackDB.insert_rows!(conn, "events", [
   [id: 2, name: "goose", tags: ["bird", "loud"]]
 ])
 
+# With upsert and RETURNING (v0.7.0)
+QuackDB.insert_rows!(conn, "events",
+  [[id: 1, name: "duck"]],
+  on_conflict: :nothing,
+  returning: [:id]
+)
+# on_conflict: :raise (default) | :nothing | {:nothing, [:id]}
+
 # Column-oriented (parallel lists, same length required)
 QuackDB.insert_columns!(conn, "measurements", [
   id: [1, 2, 3],
@@ -159,7 +174,11 @@ QuackDB.insert_stream(conn, "events", my_stream)
 QuackDB.insert_table(conn, "staging", tabular_value)
 ```
 
-Pass `:columns` option with explicit type specs for empty/nil-only columns where DuckDB can't infer the type.
+`insert_rows` options: `:columns` (explicit type specs), `:schema`, `:batch_size` (max 2048 rows per request), `:on_conflict`, `:returning`.
+
+**Column type specs (v0.7.0):** in addition to the standard DuckDB types, `:variant` and `:json` are now accepted. Plain maps infer `STRUCT`; use `{:map, key_type, value_type}` to encode maps as DuckDB `MAP` instead.
+
+Pass `:columns` with explicit type specs for empty/nil-only columns where DuckDB can't infer the type. Mixed value types in a single column fail with `{:error, %QuackDB.Error{reason: :mixed_append_types}}` — normalize the column before appending.
 
 Native append does **not** evaluate column defaults. Use `QuackDB.Sequence.next_values/4` to pre-allocate primary keys before bulk appends (see Sequences below).
 
@@ -227,7 +246,7 @@ frame = DataFrame.new(id: [1, 2], name: ["duck", "goose"])
 QuackDB.Explorer.insert_dataframe!(conn, "events", frame)   # columnar, efficient
 ```
 
-As of v0.5.26, `QuackDB.Explorer.dataframe/4` given an Ecto query **and a Repo** plans the query through Ecto so every parameter is sent; with a bare connection the hand-rolled parameter walk can still miss a parameter inside an aggregate `FILTER` — pass the Repo.
+`QuackDB.Explorer.dataframe/4` given an Ecto query **and a Repo** plans the query through Ecto so every parameter is sent; with a bare connection the hand-rolled parameter walk can still miss a parameter inside an aggregate `FILTER` — pass the Repo.
 
 ---
 
@@ -249,19 +268,17 @@ Supported Ecto operations: raw `Repo.query/3`, schema selects, `Repo.get!/2`, jo
 
 As of v0.5.16, `{:array, :map}` columns (`JSON[]` in DuckDB) are supported with full round-trip dump/load through both the SQL and native append paths.
 
-As of v0.5.19, adding a `null: false` column via `alter table` migrations no longer fails: the adapter splits DuckDB's unsupported inline `NOT NULL` constraint into a separate `ADD COLUMN` followed by `ALTER COLUMN ... SET NOT NULL`. As of v0.5.26 that split is refused inside the DDL transaction with an explicit `:ecto_feature_not_supported` error (DuckDB would otherwise fail with "Cannot create index with outstanding updates") — migrations adding NOT NULL columns must set `@disable_ddl_transaction true`.
+As of v0.5.19, adding a `null: false` column via `alter table` migrations no longer fails: the adapter splits DuckDB's unsupported inline `NOT NULL` constraint into a separate `ADD COLUMN` followed by `ALTER COLUMN ... SET NOT NULL`. As of v0.5.26 that split is refused inside the DDL transaction with an explicit `:ecto_feature_not_supported` error — migrations adding NOT NULL columns must set `@disable_ddl_transaction true`.
 
-As of v0.5.20, Ecto `:integer` expressions and parameters are cast to DuckDB `BIGINT` (64-bit) rather than `INTEGER` (32-bit). This aligns with Ecto's 64-bit integer standard and prevents overflow when removing timestamped migration versions (timestamps exceed 32-bit range).
+As of v0.5.20, Ecto `:integer` expressions and parameters are cast to DuckDB `BIGINT` (64-bit) rather than `INTEGER` (32-bit). This aligns with Ecto's 64-bit integer standard and prevents overflow when removing timestamped migration versions.
 
-As of v0.5.22, decimal precision and scale are honored in migrations (invalid options are rejected rather than silently dropped), `nil` Ecto map values serialize as SQL `NULL` instead of JSON `null`, and nested map arrays and parameterized enum types round-trip correctly through native appends. Unsupported Ecto constraint operations now return actionable errors instead of silent failures.
+As of v0.5.22, decimal precision and scale are honored in migrations (invalid options are rejected rather than silently dropped), `nil` Ecto map values serialize as SQL `NULL` instead of JSON `null`, and nested map arrays and parameterized enum types round-trip correctly through native appends.
 
-As of v0.5.22, Ecto UUID reads and native appends are corrected for nullable UUID fields and UUID arrays.
+As of v0.5.23, Ecto type-loading callbacks are preserved for custom UUID types such as UUIDv7, including nullable fields and arrays.
 
-As of v0.5.23, Ecto type-loading callbacks are preserved for custom UUID types such as UUIDv7, including nullable fields and arrays. DuckDB JSON exception metadata is exposed while the original server message is retained.
+As of v0.5.26, `:binary_id`, `Ecto.UUID` and custom `:uuid` types always dump as tagged `UUID '...'` literals in `insert_all`, pins and `update_all`.
 
-As of v0.5.26, `:binary_id`, `Ecto.UUID` and custom `:uuid` types always dump as tagged `UUID '...'` literals in `insert_all`, pins and `update_all` (previously a UUID whose 16 bytes were valid UTF-8 went out as text and DuckDB rejected it with "Could not convert string to INT128").
-
-As of v0.5.26, infinite/NaN `FLOAT` and `DOUBLE` values decode as `:infinity`, `:neg_infinity` and `:nan` (Explorer's atoms) instead of failing the whole result with `:truncated_float64`; the atoms are accepted back as SQL parameters and in native appends. Ecto `:float` schema fields still reject them (like Postgrex) — use a custom type (see the package's type support guide).
+As of v0.5.26, infinite/NaN `FLOAT` and `DOUBLE` values decode as `:infinity`, `:neg_infinity` and `:nan` (Explorer's atoms) instead of failing the whole result with `:truncated_float64`; the atoms are accepted back as SQL parameters and in native appends. Ecto `:float` schema fields still reject them (like Postgrex) — use a custom type.
 
 #### Exact Decimals: `QuackDB.Ecto.Decimal` (v0.5.25+)
 
@@ -398,7 +415,7 @@ QuackDB.Profile.report(profile)         # compact human text
 QuackDB.Profile.explain!(conn, "SELECT ...")  # plan only, no execution
 ```
 
-As of v0.5.23, `Profile` structs export recursive JSON Schema and preserve string keys in open-ended maps.
+`Profile` structs export recursive JSON Schema and preserve string keys in open-ended maps (v0.5.23+).
 
 ---
 
@@ -423,6 +440,7 @@ Telemetry events emitted: `[:quackdb, :query, :start | :stop]`, `[:quackdb, :app
 | SQL error | `{:error, %QuackDB.Error{}}` | Recoverable — inspect message |
 | Transaction conflict | `{:error, %QuackDB.Error{reason: :transaction_conflict}}` | Retriable as of v0.5.16 |
 | Database locked on startup | `{:error, %QuackDB.Error{reason: :database_locked}}` | Another process holds the lock (v0.5.21+) |
+| Mixed types in append column | `{:error, %QuackDB.Error{reason: :mixed_append_types}}` | Normalize before appending |
 | Unsupported type | raises at encode/decode | Fatal per query; avoid the type |
 | Connection timeout | `{:error, exception}` | Check `:receive_timeout` option |
 | Managed binary download fail | startup crash | Check DuckDB version / checksum |
@@ -433,38 +451,43 @@ Telemetry events emitted: `[:quackdb, :query, :start | :stop]`, `[:quackdb, :app
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| `quack extension not found` | DuckDB binary missing the extension | Upgrade to v0.5.14+ (auto-installs via `INSTALL quack`) or use `duckdb: :managed` |
+| `quack extension not found` / protocol error | DuckDB 1.5.x installed; v0.7.0 requires Quack protocol v3 | Upgrade DuckDB to 2.0+ or use `duckdb: :managed` |
 | Type encode error on nil column | DuckDB can't infer type from nil list | Pass `:columns` type specs in `insert_columns/4` |
+| `{:error, :mixed_append_types}` | Mixed value types in one column during append | Normalize the column to a single type before `insert_rows` |
 | Spatial functions undefined | `spatial` extension not loaded | Add `"LOAD spatial;"` to `:boot_sql` |
 | Windows managed binary fails | Windows not yet supported | Provide DuckDB binary path explicitly |
 | Ecto migration errors | Adapter is analytics-first | Stick to supported DDL; avoid OLTP edge cases |
 | `Table.Reader` not available | Explorer not in deps | `{:explorer, "~> 0.11"}` for Livebook integration |
-| Token visible in `ps` output | Older server version | Upgrade to v0.5.15+ (boot SQL written to temp init file) |
+| Token visible in `ps` output | Older server version | Upgrade to v0.5.15+ or set `boot_sql_source: :init_file` |
 | JSON map array (`{:array, :map}`) dumps incorrectly | Bug in pre-0.5.16 versions | Upgrade to v0.5.16+ |
-| `ALTER TABLE ... ADD COLUMN ... NOT NULL` fails | Pre-0.5.19: DuckDB doesn't support inline constraint | Upgrade to v0.5.19+ (adapter splits into `ADD COLUMN` + `SET NOT NULL`) |
-| Integer overflow removing timestamped migration versions | Pre-0.5.20: `:integer` mapped to 32-bit DuckDB `INTEGER` | Upgrade to v0.5.20+ (`:integer` now casts to `BIGINT`) |
+| `ALTER TABLE ... ADD COLUMN ... NOT NULL` fails | DuckDB doesn't support inline constraint | Upgrade to v0.5.19+ (adapter splits into `ADD COLUMN` + `SET NOT NULL`) |
+| Integer overflow removing timestamped migration versions | `:integer` mapped to 32-bit DuckDB `INTEGER` pre-0.5.20 | Upgrade to v0.5.20+ (`:integer` now casts to `BIGINT`) |
 | UUID nullable/array fields round-trip incorrectly | Pre-0.5.22 UUID handling bug | Upgrade to v0.5.22+ |
 | Custom UUID types (UUIDv7) lose load callbacks | Pre-0.5.23 type-loading gap | Upgrade to v0.5.23+ |
 | Decimal migration silently drops precision/scale | Pre-0.5.22 | Upgrade to v0.5.22+ (invalid options now rejected) |
 | `nil` map field stored as JSON `null` instead of SQL `NULL` | Pre-0.5.22 | Upgrade to v0.5.22+ |
 | Database-lock startup crash with no useful error | Pre-0.5.21: lock conflicts not classified | Upgrade to v0.5.21+ (`:database_locked` reason) |
-| `:ecto_feature_not_supported` adding a `null: false` column | v0.5.26+: NOT NULL split refused inside the DDL transaction | `@disable_ddl_transaction true` in that migration |
+| `:ecto_feature_not_supported` adding a `null: false` column | NOT NULL split refused inside the DDL transaction | `@disable_ddl_transaction true` in that migration |
 | `Could not convert string to INT128` on UUID insert/pin | Pre-0.5.26: UTF-8-valid UUID bytes sent as text | Upgrade to v0.5.26+ |
 | `:truncated_float64` on a query result | Pre-0.5.26: inf/NaN floats undecodable | Upgrade to v0.5.26+ (decodes to `:infinity` / `:neg_infinity` / `:nan`) |
 | Decimal comparison silently rounds | Bare `:decimal` casts to `DECIMAL(18,3)` | `QuackDB.Ecto.Decimal` with explicit precision/scale (v0.5.25+) |
 | Bulk append overwrites sequence-defaulted PKs | Native append skips column defaults | Pre-allocate with `Sequence.next_values/4` (v0.5.21+) |
+| `GenServer.stop/1` on a supervised server leaves client orphaned | Wrong stop call | Use `Supervisor.terminate_child/2` instead |
+| Plain map columns stored as STRUCT when MAP expected | Maps infer STRUCT by default | Pass `{:map, key_type, value_type}` in `:columns` spec |
 
 ---
 
 ### DO NOT
 
 1. Use QuackDB as a drop-in production Postgres replacement — Ecto coverage is analytics-first, not OLTP.
-2. Pin to `"~> 0.3"` — the README snapshots on mirror sites are stale; 0.5.26 is current.
+2. Pin to `"~> 0.5"` or `"~> 0.3"` — 0.7.0 is current and requires DuckDB 2.0 (breaking protocol change).
 3. Call `LOAD spatial` inside queries at runtime without connection pooling awareness — load it in `:boot_sql`.
 4. Expect Windows managed-binary support — provide the DuckDB path explicitly on Windows.
 5. Use `insert_rows!` for very wide schemas with nil-only columns without `:columns` type specs — DuckDB cannot infer the type.
 6. Treat `QuackDB.Profile.slowest/2` output as wall-clock — operator timings are engine-internal metrics.
 7. Rely on native append to evaluate column defaults (including sequence-defaulted PKs) — pre-allocate with `Sequence.next_values/4`.
+8. Stop a supervised server with `GenServer.stop/1` — use `Supervisor.terminate_child/2`; stopping does not checkpoint.
+9. Expect `os_pid/1` to return the DuckDB process PID — it returns the MuonTrap wrapper's PID.
 
 ---
 
@@ -472,13 +495,13 @@ Telemetry events emitted: `[:quackdb, :query, :start | :stop]`, `[:quackdb, :app
 
 ```elixir
 # mix.exs
-{:quackdb, "~> 0.5"},
+{:quackdb, "~> 0.7"},
 # Optional — enable when packages are present:
 {:ecto_sql, "~> 3.13"},    # Ecto adapter + migrations
 {:explorer, "~> 0.11"},    # QuackDB.Explorer.insert_dataframe!/3
 {:geo, "~> 4.1"}           # Geo struct encoding + QuackDB.Ecto.Spatial
 ```
 
-DuckDB binary: `duckdb: :managed` downloads and verifies the official binary automatically (Linux/macOS). For custom installs set `duckdb: "/path/to/duckdb"`.
+DuckDB binary: `duckdb: :managed` downloads and verifies the official DuckDB 2.0 binary automatically (Linux/macOS). For custom installs set `duckdb: "/path/to/duckdb"`.
 
-Mint 1.10+ is required as of v0.5.21 (security: CVE-2026-82728, CVE-2026-82729).
+Mint 1.10+ is required (security: CVE-2026-82728, CVE-2026-82729).

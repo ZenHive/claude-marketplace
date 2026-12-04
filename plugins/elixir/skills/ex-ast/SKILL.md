@@ -10,7 +10,7 @@ allowed-tools: Read, Bash, Grep, Glob
 
 Structural code search, rewrite, and diff using plain Elixir syntax as patterns — no regex, no custom DSL. The backbone of `reach` smell checks, `ex_dna` clone indexing, and descripex's codemods.
 
-**Min version: `{:ex_ast, "~> 0.13.1", only: [:dev, :test], runtime: false}`.** Requires `sourceror ~> 1.7` (transitive dep). Ships `jason ~> 1.4` for `--json` CLI output. Requires Elixir 1.18+ (0.13.0 accidentally dropped 1.18; 0.13.1 restores it).
+**Min version: `{:ex_ast, "~> 0.16", only: [:dev, :test], runtime: false}`.** Requires `sourceror ~> 1.7` (transitive dep). Ships `jason ~> 1.4` for `--json` CLI output. Requires Elixir 1.18+.
 
 **Three mix tasks:** `mix ex_ast.search`, `mix ex_ast.replace`, `mix ex_ast.diff` — operate on files and globs; `.exs` files are included in all scans (directory, glob, and explicit-path forms).
 
@@ -56,6 +56,20 @@ ExAST.Patcher.find_all(source, "{a, a}")
 ExAST.Patcher.find_all(source, "Enum.map(_, _)")
 # Matches: Enum.map(users, f)  AND  users |> Enum.map(f)
 ```
+
+**`Kernel.f(args)` and `f(args)` match each other (0.14.0+)** — unqualified calls and their `Kernel`-qualified form are equivalent in both directions:
+```elixir
+ExAST.Patcher.find_all(source, "Kernel.length(_)")
+# also matches: length(list)
+```
+
+**String, heredoc, and quoted-atom patterns match by value (0.14.0+)** — escape sequences in the pattern string are matched by their decoded value:
+```elixir
+ExAST.Patcher.find_all(source, ~s|Logger.info("starting\n")|)
+# matches the same string literal in source; \n in pattern = newline character
+```
+
+**Special `__MODULE__` / `__ENV__` / `__STACKTRACE__` / `__DIR__` / `__CALLER__` are always literal (0.14.0+)** — they match only themselves, never act as wildcards or captures.
 
 **Structs and maps match partially** — only listed keys must be present:
 ```elixir
@@ -168,6 +182,9 @@ ExAST.Patcher.find_all(source, "IO.inspect(_)")
 ExAST.Patcher.find_all(source, "IO.inspect(_)", inside: "test _ do _ end")
 ExAST.Patcher.find_all(ast, quote(do: IO.inspect(_)))  # quoted pattern also accepted
 
+# Limit matches (0.16.0+)
+ExAST.Patcher.find_all(source, "IO.inspect(_)", limit: 1)   # stop after first match
+
 # Match map fields:
 #   :node     — matched AST node
 #   :range    — Sourceror.Range.t() | nil; access as match.range.start[:line]
@@ -176,6 +193,12 @@ ExAST.Patcher.find_all(ast, quote(do: IO.inspect(_)))  # quoted pattern also acc
 
 # find_all/3 keeps walking past each match — nested pipe stages are all reported.
 # E.g. both `b()` and `c()` are found in `a |> b() |> c()` when both match.
+
+# Replace all occurrences — returns patched source string
+ExAST.Patcher.replace_all(source, "dbg(expr)", "expr")
+# With zipper/Sourceror AST input: returns Sourceror AST (0.14.1+)
+# Limit replacements (0.16.0+)
+ExAST.Patcher.replace_all(source, "dbg(expr)", "expr", limit: 1)
 
 # Run many patterns in one scan — efficient for analyzers
 ExAST.Patcher.find_many(source,
@@ -186,7 +209,9 @@ ExAST.Patcher.find_many(source,
 # Single-step selectors with single-node patterns are batched in one traversal (0.12.1 perf).
 ```
 
-**Options for `find_all/3`:** `:inside` (ancestor filter), `:not_inside` (exclusion), `:expand_imports` (boolean, default false — set true to enable expansive bare-import matching, 0.12.10+).
+**Options for `find_all/3`:** `:inside` (ancestor filter), `:not_inside` (exclusion), `:expand_imports` (boolean, default false — set true to enable expansive bare-import matching, 0.12.10+), `:limit` (stop after N matches, 0.16.0+).
+
+**Options for `replace_all/4`:** same as `find_all/3` plus `:limit` (replace only first N, 0.16.0+).
 
 ---
 
@@ -213,6 +238,11 @@ ExAST.replace("lib/", "IO.inspect(expr, _)", "Logger.debug(inspect(expr))",
   format: true,       # run formatter on modified files
   not_inside: "test _ do _ end"
 )
+
+# Replacement ellipsis preserves matched content (0.15.0+)
+# Pattern `...` in the replacement re-emits what `...` captured from the pattern:
+ExAST.replace("lib/", "Logger.debug(msg, ...)", "Logger.warning(msg, ...)")
+# "..." in the replacement keeps the original extra args / metadata keywords
 
 # Diff — structural diff between two source strings or files
 result = ExAST.diff(old_source, new_source)
@@ -372,10 +402,6 @@ ExAST.Symbols.matches?(ref, "Enum.map/2")        #=> true
 ExAST.Symbols.matches?(ref, {Enum, :map, 2})     #=> true
 
 # Terms (lower-level stable index strings)
-# 0.12.3–0.12.4: literal prefiltering for nil, small integers, true/false
-# 0.12.8–0.12.9: pipe-equivalent call arities indexed; pipe operator itself indexed;
-#   Sourceror-wrapped integer literals in args recognized; keyword literal arg terms indexed;
-#   impossible pipe same-argument terms and literal wildcard def names no longer emitted
 ExAST.Index.Terms.from_source("Repo.transaction(fn -> :ok end)")
 ExAST.Index.Terms.from_ast(ast)
 ExAST.Index.Terms.from_pattern("def run(arg) do ... end")
@@ -402,6 +428,14 @@ mix ex_ast.search 'def _ do ... end' lib/ --count-by-file   # count per file (0.
 mix ex_ast.search 'def _ do ... end' --comment-inside '/TODO|FIXME/' lib/
 mix ex_ast.search 'IO.inspect(_)' lib/ --format json
 
+# Print named captures only (0.14.0+)
+mix ex_ast.search 'def name(_, _) do ... end' lib/ --print name
+
+# Context lines around each match (0.14.0+)
+mix ex_ast.search 'IO.inspect(_)' lib/ -C 2    # 2 lines before and after
+mix ex_ast.search 'IO.inspect(_)' lib/ -A 3    # 3 lines after
+mix ex_ast.search 'IO.inspect(_)' lib/ -B 1    # 1 line before
+
 # Multi-pattern search in one traversal (0.13.0+): -e / --pattern is repeatable
 mix ex_ast.search -e 'IO.inspect(_)' -e 'dbg(_)' lib/
 mix ex_ast.search --pattern 'IO.inspect(_)' --pattern 'dbg(_)' lib/ --format json
@@ -415,6 +449,9 @@ mix ex_ast.replace 'use Mix.Config' 'import Config' config/ --dry-run
 mix ex_ast.replace 'IO.inspect(expr)' 'expr' lib/ --not-inside 'test _ do _ end'
 mix ex_ast.replace 'dbg(expr)' 'expr' lib/ --format-output    # runs mix format on changed files
 mix ex_ast.replace 'dbg(expr)' 'expr' lib/ --dry-run --json
+
+# Replacement ellipsis re-emits matched content (0.15.0+)
+mix ex_ast.replace 'Logger.debug(msg, ...)' 'Logger.warning(msg, ...)' lib/
 
 # Diff
 mix ex_ast.diff lib/old.ex lib/new.ex
@@ -438,15 +475,18 @@ All `search` relationship flags (`--inside`, `--not-inside`, `--contains`, `--no
 | Alias match fails | Alias not in scope at pattern parse time | ExAST IS alias-aware — verify the alias is explicit in the file (not just in the test source) |
 | Bare import matches too many calls | `expand_imports: true` re-enables old expansive behavior | Default is conservative; opt in explicitly with `expand_imports: true` or `--expand-imports` |
 | Bare import matches too FEW calls | Old behavior (pre-0.12.5) before conservative change, or you need `expand_imports: true` | Pass `expand_imports: true` for full bare-import expansion |
-| Multi-arity import only matches one arity | Old behavior (pre-0.12.5) for `import Foo, only: [bar: 1, bar: 2]` | Update to `~> 0.13.1`; all listed arities now resolve |
-| Nested pipe stages not all reported | Old behavior (pre-0.12.2): `find_all/3` stopped walking after first match | Update to `~> 0.13.1`; walking continues past each match |
-| Piped call matches unexpected lower-arity forms | Pre-0.13.0 bug: piped call also matched unnormalized RHS at lower arity | Update to `~> 0.13.1`; fixed |
-| Literal matches reported twice | Pre-0.13.0 bug: Sourceror-wrapped literals (lists, tuples, atoms, strings, numbers) double-reported | Update to `~> 0.13.1`; fixed |
-| Two-element tuple pattern inconsistent | Pre-0.13.0: matched in some contexts but not others | Update to `~> 0.13.1`; consistent everywhere |
+| Multi-arity import only matches one arity | Old behavior (pre-0.12.5) for `import Foo, only: [bar: 1, bar: 2]` | Update to `~> 0.16`; all listed arities resolve |
+| Nested pipe stages not all reported | Old behavior (pre-0.12.2): `find_all/3` stopped walking after first match | Update to `~> 0.16`; walking continues past each match |
+| `__MODULE__` in pattern matches unexpected nodes | Pre-0.14.0: special vars acted as wildcards | Update to `~> 0.16`; `__MODULE__` / `__ENV__` / `__DIR__` etc. match only themselves |
+| `Kernel.length(_)` doesn't match `length(_)` | Pre-0.14.0: Kernel-qualified and unqualified forms not unified | Update to `~> 0.16`; they match bidirectionally |
+| String escape in pattern doesn't match source | Pre-0.14.0: pattern matched literally rather than by decoded value | Update to `~> 0.16`; `\n` in a pattern string matches a newline in source |
+| Dynamic import option crashes matching | Pre-0.13.2: `import Mod, unquote(opts)` raised | Update to `~> 0.16`; dynamic import options are ignored, not crashed |
+| Want to replace only the first match | No per-call limit before 0.16.0 | Pass `limit: 1` to `Patcher.replace_all/4` or `Patcher.find_all/3` (0.16.0+) |
+| Ellipsis in replacement emits nothing | Pre-0.15.0: `...` in replacement was ignored | Update to `~> 0.16`; replacement `...` re-emits what the pattern `...` captured |
 | Multi-node pattern misses | Statements are not contiguous | Semi-colon syntax only matches adjacent statements in the same block |
 | `~p` sigil compile error | Pattern string not a literal | `~p` only works with compile-time string literals |
-| `.exs` files not searched | Pre-0.12.2 behavior | Update to `~> 0.13.1`; `.exs` files included in all scan forms |
-| External index returns wrong candidates for pipe patterns | Pre-0.12.8 index term extraction missed pipe-equivalent arities | Update to `~> 0.13.1`; piped-call candidate retrieval is correct |
+| `.exs` files not searched | Pre-0.12.2 behavior | Update to `~> 0.16`; `.exs` files included in all scan forms |
+| External index returns wrong candidates for pipe patterns | Pre-0.12.8 index term extraction missed pipe-equivalent arities | Update to `~> 0.16`; piped-call candidate retrieval is correct |
 
 ---
 
@@ -458,7 +498,7 @@ All `search` relationship flags (`--inside`, `--not-inside`, `--contains`, `--no
 4. Use `replace` without `--dry-run` first on unfamiliar patterns — always preview.
 5. Pass `allow_broad: true` in production tooling — broad searches over entire project trees are slow; use `contains` predicates to narrow.
 6. Expect macro-expanded matches — ExAST works on the source AST; `use GenServer` generated callbacks are invisible (use Reach's BEAM frontend for those).
-7. Pin to `0.13.0` — it accidentally dropped Elixir 1.18 support; use `~> 0.13.1`.
+7. Use `__MODULE__` / `__ENV__` / `__DIR__` / `__CALLER__` / `__STACKTRACE__` as wildcards — since 0.14.0 they only match themselves.
 
 ---
 
@@ -466,9 +506,9 @@ All `search` relationship flags (`--inside`, `--not-inside`, `--contains`, `--no
 
 ```elixir
 # mix.exs — dev/test only
-{:ex_ast, "~> 0.13.1", only: [:dev, :test], runtime: false}
+{:ex_ast, "~> 0.16", only: [:dev, :test], runtime: false}
 # Transitive: sourceror ~> 1.7, jason ~> 1.4
 # Requires Elixir 1.18+
 ```
 
-Required by Reach (`ex_ast ~> 0.12.0` in Reach's own dep spec — update if consuming 0.13 features). No runtime component — safe as `:runtime: false` in all use cases.
+Required by Reach (`ex_ast ~> 0.12.0` in Reach's own dep spec — update if consuming 0.14+ features). No runtime component — safe as `:runtime: false` in all use cases.

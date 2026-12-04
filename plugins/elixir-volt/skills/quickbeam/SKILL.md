@@ -10,11 +10,15 @@ allowed-tools: Read, Bash, Grep, Glob
 
 QuickJS-NG as a Zig NIF. Each runtime is a GenServer with a persistent JS context — run JS libraries, bridge Elixir↔JS bidirectionally. No Node.js.
 
-**Min version: `{:quickbeam, "~> 0.11.0"}` (current: 0.11.1).** Requires `oxc ~> 0.17.1` (atom-keyed AST — see `oxc.md`). Ships `QuickBEAM.Cover` (JS line coverage via `mix test --cover`), `Beam.XML.parse` (xmerl), and a default `max_stack_size` of 8MB. The bundler exposes oxc's `module_types` per-extension loader option. Vendored C symbols are hidden in the native library, so QuickBEAM can be loaded alongside other Zig/C NIFs without symbol collisions.
+**Min version: `{:quickbeam, "~> 0.11.3"}` (current: 0.11.3).** Requires `oxc ~> 0.17`, `~> 0.18`, or `~> 0.19` (atom-keyed AST — see `oxc.md`). Ships `QuickBEAM.Cover` (JS line coverage via `mix test --cover`), `Beam.XML.parse` (xmerl), and a default `max_stack_size` of 8MB. The bundler exposes oxc's `module_types` per-extension loader option. Vendored C symbols are hidden in the native library, so QuickBEAM can be loaded alongside other Zig/C NIFs without symbol collisions.
 
-**New in 0.11.0 (2026-07-20):** `QuickBEAM.VM` — an isolated BEAM interpreter for *verified QuickJS v26 bytecode*, separate from the GenServer runtime surface. `VM.call/4` / `VM.measure_call/4` initialize a fresh heap per call and invoke a named global (same call shape as the native API); `VM.pin/1` / `VM.unpin/1` pin an immutable program into a fixed slot with single-flight admission and monitored evaluation leases. Also: call deadlines are now honored while awaiting promises (previously a fixed iteration limit), native addon initialization is serialized and cross-runtime or post-reset reuse is rejected unless `allow_reinitialization: true`, and x86-64 Windows gets native + precompiled NIF support (QuickJS, Lexbor, WAMR). The internal BEAM compiler benchmark tier is release-quarantined — not reachable through the public VM facade.
+**New in 0.11.3 (2026-10-08):** precompiled NIFs for `x86_64-linux-musl` and `aarch64-linux-musl` — Alpine images no longer require Zig to compile from source (each release artifact is verified on Alpine before publication). `oxc ~> 0.19` is now allowed (constraint widened).
+
+**New in 0.11.2 (2026-09-30):** `oxc ~> 0.18` is now allowed (constraint widened). When oxc 0.18 is resolved, errors returned by `QuickBEAM.JS` functions (`parse`, `transform`, `minify`, `bundle`, `bundle_file`) are `OXC.Diagnostic` maps with `:file`, `:line`, and `:column` keys — previously a different shape. Code that pattern-matches on `QuickBEAM.JS` error values must handle `OXC.Diagnostic` structs when running oxc 0.18+.
 
 **New in 0.11.1 (2026-09-10):** security — requires `mint ~> 1.10` for the HTTP/1 response-parser DoS fixes that affect WebSocket connection setup (CVE-2026-82728, CVE-2026-82729); bump Mint when upgrading. Precompiled NIFs are now built with release optimizations (bytecode disassembly preserved) and target baseline CPUs instead of inheriting the build machine's instruction set.
+
+**New in 0.11.0 (2026-07-20):** `QuickBEAM.VM` — an isolated BEAM interpreter for *verified QuickJS v26 bytecode*, separate from the GenServer runtime surface. `VM.call/4` / `VM.measure_call/4` initialize a fresh heap per call and invoke a named global (same call shape as the native API); `VM.pin/1` / `VM.unpin/1` pin an immutable program into a fixed slot with single-flight admission and monitored evaluation leases. Also: call deadlines are now honored while awaiting promises (previously a fixed iteration limit), native addon initialization is serialized and cross-runtime or post-reset reuse is rejected unless `allow_reinitialization: true`, and x86-64 Windows gets native + precompiled NIF support (QuickJS, Lexbor, WAMR). The internal BEAM compiler benchmark tier is release-quarantined — not reachable through the public VM facade.
 
 **`npm_ex` is optional.** QuickBEAM does not pull `npm_ex` into your dep tree. The runtime / `eval` / `call` / `load_module` path works without it. Add `{:npm, "~> 0.7.4"}` to your own `mix.exs` only when you actually need `mix npm.install`, lockfile resolution, or browser-bundle hot-loading. The public `QuickBEAM.JS` surface (`parse`, `transform`, `minify`, `bundle`, `bundle_file`) does NOT depend on npm.
 
@@ -234,6 +238,8 @@ Mirrors OXC's API but runs inside a runtime. Same atom-keyed AST contract as OXC
 {:ok, js}  = QuickBEAM.JS.bundle_file("entry.ts")       # resolves from disk
 ```
 
+**Error shape (0.11.2+):** when `oxc ~> 0.18` or `~> 0.19` is resolved, `QuickBEAM.JS` errors are `OXC.Diagnostic` maps with `:file`, `:line`, `:column` keys. With `oxc ~> 0.17` the prior shape applies. Match defensively if supporting both.
+
 Prefer OXC (Rust NIF) for performance. Use `QuickBEAM.JS` when you need `bundle_file` (disk resolution) or are already in a runtime.
 
 ### QuickBEAM.Cover — JS Line Coverage
@@ -367,6 +373,7 @@ Use `QuickBEAM.WASM` when you need a supervised Elixir process, direct memory ac
 | `unsupported opcode fc 0a` on WASM load | Pre-0.10.19: bulk-memory ops not enabled | Upgrade to `~> 0.10.19`; ops now enabled |
 | WASM guest crashes on complex init | Default 64KB stack/heap too small | Set `:wasm_stack_size` / `:wasm_heap_size` on `start/1` |
 | Crash on `String.prototype.normalize("NFC")` with empty string | Native bug in <0.10.20 | Fixed in 0.10.20 |
+| `QuickBEAM.JS` error shape changed | oxc 0.18+ returns `OXC.Diagnostic` maps | Match on `:file`/`:line`/`:column` keys; see oxc.md for struct shape |
 
 ### DO NOT
 

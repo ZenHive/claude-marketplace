@@ -6,6 +6,17 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.10] — 2026-12-05
+
+### Changed
+
+- **`elixir` 0.4.5 → 0.4.6** — skills resynced from includes:
+  - `ex-ast` to ex_ast 0.16 (Elixir 1.18+).
+  - `quackdb` to quackdb 0.7: needs DuckDB 2.0 (Quack protocol v3), DuckDB 1.5.x no longer works.
+- **`elixir-volt` 0.1.4 → 0.1.5** — skills resynced from includes:
+  - `oxc` to oxc 0.19: `OXC.Diagnostic` (`Code.diagnostic`-compatible errors and findings, 0.18), lint `:plugins`/`:env` take strings (0.18), `OXC.Lint.type_aware_rules/1` (0.18.1), `OXC.isolated_declarations/3` for `.d.ts` output (0.19).
+  - `quickbeam` to quickbeam 0.11.3, accepts oxc 0.17 to 0.19.
+
 ## [0.2.9] — 2026-12-03
 
 Dedup against phxagents (`elixir-phoenix@oliver-kriska`) plus Linux fixes.
