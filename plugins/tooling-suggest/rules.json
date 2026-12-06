@@ -5,7 +5,8 @@
     "oliver-kriska": "oliver-kriska/claude-elixir-phoenix",
     "elixir-agent-tools": "georgeguimaraes/elixir-agent-tools",
     "tauri-mcp-skills": "hypothesi/mcp-server-tauri",
-    "tauri-v2-skills": "s-stude/claude-code-tauri-v2-skills"
+    "tauri-v2-skills": "s-stude/claude-code-tauri-v2-skills",
+    "googlechrome": "GoogleChrome/modern-web-guidance"
   },
   "rules": [
     {"name": "Elixir", "markers": ["mix.exs"], "scope": "project",
@@ -27,6 +28,8 @@
      "bins": {"typescript-language-server": "mise use -g npm:typescript-language-server npm:typescript"}},
     {"name": "Python", "markers": ["pyproject.toml", "requirements.txt", "setup.py"], "scope": "user",
      "plugins": ["pyright-lsp@claude-plugins-official"],
-     "bins": {"pyright-langserver": "mise use -g npm:pyright"}}
+     "bins": {"pyright-langserver": "mise use -g npm:pyright"}},
+    {"name": "Web frontend", "markers": ["package.json", "index.html"], "scope": "user",
+     "plugins": ["modern-web-guidance@googlechrome"], "bins": {}}
   ]
 }

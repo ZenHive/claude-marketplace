@@ -105,6 +105,16 @@ class ToolingSuggestTest(unittest.TestCase):
         self.assertIn("claude plugin install gopls-lsp@claude-plugins-official --scope user",
                       self.run_hook()["systemMessage"])
 
+    def test_web_frontend_suggests_modern_web_guidance_in_user_scope(self):
+        write(os.path.join(self.repo, "assets", "package.json"), "{}")
+        msg = self.run_hook()["systemMessage"]
+        self.assertIn("claude plugin marketplace add GoogleChrome/modern-web-guidance", msg)
+        self.assertIn("claude plugin install modern-web-guidance@googlechrome --scope user", msg)
+
+    def test_plain_html_site_suggests_modern_web_guidance(self):
+        write(os.path.join(self.repo, "site", "index.html"), "<!doctype html>\n")
+        self.assertIn("modern-web-guidance@googlechrome", self.run_hook()["systemMessage"])
+
     # --- staying quiet ---------------------------------------------------
 
     def test_silent_when_all_enabled_and_bins_present(self):

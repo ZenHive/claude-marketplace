@@ -1,7 +1,7 @@
 {
   "name": "tooling-suggest",
   "version": "0.1.1",
-  "description": "Stack-detecting setup nag: a SessionStart hook that detects the languages in a repo (Elixir, harness, Tauri, Rust, Go, TS/JS, Python) and, when the matching agent plugins or language-server binaries are missing, prints the exact install commands. Silent when everything is enabled, when a plugin is deliberately set to false, or when listed in .claude/tooling-suggest-ignore.",
+  "description": "Stack-detecting setup nag: a SessionStart hook that detects the languages in a repo (Elixir, harness, Tauri, Rust, Go, TS/JS, Python, web frontend) and, when the matching agent plugins or language-server binaries are missing, prints the exact install commands. Silent when everything is enabled, when a plugin is deliberately set to false, or when listed in .claude/tooling-suggest-ignore.",
   "author": {
     "name": "ZenHive",
     "url": "https://github.com/ZenHive"

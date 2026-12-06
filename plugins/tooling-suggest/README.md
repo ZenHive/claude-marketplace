@@ -19,6 +19,7 @@ From the git root, up to three directory levels deep, skipping `node_modules`, `
 | Elixir | `mix.exs` | `elixir-phoenix@oliver-kriska`, `elixir@zenhive`, `dep-audit@zenhive`, `elixir-lsp@elixir-agent-tools` (project); binary `expert` |
 | harness | `mix.exs` with a `{:harness, …}` dep (commented-out lines don't count) | `harness@zenhive` (project) |
 | Tauri v2 | `tauri.conf.json` with a top-level `app` key (v1 configs use `tauri`) | `tauri-mcp-cli@tauri-mcp-skills`, `tauri-v2-skills@tauri-v2-skills` (project); binary `tauri-mcp` |
+| Web frontend | `package.json` or `index.html` (a Phoenix `assets/package.json` counts) | `modern-web-guidance@googlechrome` (user; its skill only triggers on HTML/CSS/client-JS work) |
 | Rust / Go / TS-JS / Python | `Cargo.toml` / `go.mod` / `tsconfig.json`, `package.json` / `pyproject.toml`, `requirements.txt`, `setup.py` | the matching official LSP plugin (user scope, it only fires per file type); the language-server binary |
 
 A plugin is handled when it appears in `enabledPlugins` in any scope: user (`$CLAUDE_CONFIG_DIR/settings.json`, default `~/.claude`), project (`<repo>/.claude/settings.json`) or local (`<repo>/.claude/settings.local.json`). Local overrides project, and project overrides user. `true` means it is installed and `false` means it was switched off on purpose. Either way it is not suggested again. If a plugin's marketplace is not registered yet, the output starts with the `claude plugin marketplace add` command for it.

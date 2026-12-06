@@ -54,7 +54,7 @@
     {
       "name": "tooling-suggest",
       "source": "./plugins/tooling-suggest",
-      "description": "Stack-detecting setup nag \u2014 one SessionStart hook that detects a repo's stacks (Elixir, harness, Tauri, Rust, Go, TS/JS, Python) and prints the install commands for missing agent plugins (zenhive, phxagents, Expert LSP, Tauri, official LSPs) and language-server binaries. Silent when everything is enabled, deliberately disabled, or ignored.",
+      "description": "Stack-detecting setup nag \u2014 one SessionStart hook that detects a repo's stacks (Elixir, harness, Tauri, Rust, Go, TS/JS, Python, web frontend) and prints the install commands for missing agent plugins (zenhive, phxagents, Expert LSP, Tauri, official LSPs) and language-server binaries. Silent when everything is enabled, deliberately disabled, or ignored.",
       "repository": "https://github.com/ZenHive/claude-marketplace",
       "license": "MIT"
     }

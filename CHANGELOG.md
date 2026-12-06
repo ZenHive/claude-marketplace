@@ -6,6 +6,10 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+### Added
+
+- **`tooling-suggest`**: a "Web frontend" rule. A `package.json` or `index.html` within three levels suggests `modern-web-guidance@googlechrome` (Google Chrome's modern web best-practices skill, marketplace `GoogleChrome/modern-web-guidance`) in user scope, since its skill only triggers on HTML/CSS/client-JS work.
+
 ## [0.2.10] — 2026-12-05
 
 ### Changed
