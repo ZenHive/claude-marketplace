@@ -29,7 +29,7 @@
     {"name": "Python", "markers": ["pyproject.toml", "requirements.txt", "setup.py"], "scope": "user",
      "plugins": ["pyright-lsp@claude-plugins-official"],
      "bins": {"pyright-langserver": "mise use -g npm:pyright"}},
-    {"name": "Web frontend", "markers": ["package.json", "index.html"], "scope": "user",
+    {"name": "Web frontend", "markers": ["package.json", "index.html"], "scope": "project",
      "plugins": ["modern-web-guidance@googlechrome"], "bins": {}}
   ]
 }

@@ -6,6 +6,12 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.12] — 2026-12-06
+
+### Changed
+
+- **`tooling-suggest` 0.1.2 → 0.1.3**: `modern-web-guidance@googlechrome` is suggested in project scope, like the other stack plugins. In user scope its always-on skill (which runs `npx modern-web-guidance@latest`) would load in every session, not only in web repos.
+
 ## [0.2.11] — 2026-12-06
 
 ### Added
