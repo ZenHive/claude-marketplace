@@ -6,6 +6,12 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.13] — 2026-12-09
+
+### Changed
+
+- **`AGENTS.md`** regenerated from the current includes: the verification policy's scheduled-runs row and its blast-radius and running-systems rules; critical rules now ask before anything goes to GitHub (with a yes/no recommendation on a cross-harness review), state the dev-server rule for every stack, and require approval only for dropping the core of a task.
+
 ## [0.2.12] — 2026-12-06
 
 ### Changed
