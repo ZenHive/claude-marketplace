@@ -6,6 +6,12 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.14] — 2026-12-09
+
+### Changed
+
+- **`tools` 0.2.4 → 0.2.5** — himalaya skill resynced from its include: installed CLI is v3.0.0 (local build until `extra` ships it); search adds relative dates and `--sort newest-first`, the v2 `after … order by` form silently returns nothing, wide `date:` ranges on large Stalwart inboxes hit `requestTooLarge`; `mailbox list` counts are `null` on every backend (use `jmap mailbox query`).
+
 ## [0.2.13] — 2026-12-09
 
 ### Changed
