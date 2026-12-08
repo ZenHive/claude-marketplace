@@ -197,7 +197,7 @@ Skip for mainstream language/framework knowledge and anything in the codebase or
 
 ## No evasion — sit with the hard thing
 
-Hitting a wall and silently moving to easier work is the failure. Deferring, skipping, "out of scope", "you could manually…" need the user's approval. Blocked → name it: "blocked on X because Y. Options: A, B." Tempted to add a fallback or nil-guard for missing data → ask whether it should come from upstream; then report instead of working around it. Must move on → a tracked TODO, not a silent gap.
+Hitting a wall and silently moving to easier work is the failure. Dropping or deferring the core of what was asked needs the user's approval; anything peripheral follows § Surface the override and gets a tracked TODO. Blocked → name it: "blocked on X because Y. Options: A, B." Tempted to add a fallback or nil-guard for missing data → ask whether it should come from upstream; then report instead of working around it. Must move on → a tracked TODO, not a silent gap.
 
 
 ## What this is
