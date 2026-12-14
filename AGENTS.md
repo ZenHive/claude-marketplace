@@ -240,6 +240,15 @@ After editing any include:
 ./scripts/sync-skills-from-includes.sh --dry-run  # preview
 ```
 
+The same run also syncs Codex: every existing
+`~/.codex/skills/core-<stem>/SKILL.md` gets its body from
+`~/.claude/includes/<stem>.md` (frontmatter preserved; a Codex skill that does
+not exist is never created, and `agents/openai.yaml` is not touched). Who sees a
+sync when: `agy` reads the skills directly from this checkout and Codex from
+`~/.codex/skills`, so both are current as soon as the script ran; Claude reads
+its plugin cache, which refreshes only after this repo is committed, pushed and
+the plugin is updated/reloaded.
+
 The `harness` plugin's skills (`harness-driver`, `harness-workflow`) are **not**
 in the map — they self-sync from their own canonical sources with per-file
 headers. Native (hand-authored) skills are copied directly, not synced.
@@ -249,7 +258,7 @@ headers. Native (hand-authored) skills are copied directly, not synced.
 | Script | Purpose |
 |---|---|
 | `skill-include-map.sh` | Single source of truth for SKILL.md ↔ include mapping (sourced by the sync script and the block hook). |
-| `sync-skills-from-includes.sh` | Sync mapped SKILL.md bodies from `~/.claude/includes/`. |
+| `sync-skills-from-includes.sh` | Sync mapped SKILL.md bodies and existing Codex `~/.codex/skills/core-<stem>/SKILL.md` bodies from `~/.claude/includes/`. |
 | `hooks/block-skill-edits.sh`, `hooks/validate-marketplace-json.sh` | Repo-local hooks (MH-1, MH-2). |
 | `sync-agents-md.sh` | **Manual** AGENTS.md generator — inlines a repo's CLAUDE.md @-imports for Codex. Run from inside the target repo. |
 | `sync-coderabbit-yaml.sh` | Sync the comments-only `.coderabbit.yaml` from `templates/` into a target repo. |
