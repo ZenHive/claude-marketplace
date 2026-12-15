@@ -6,6 +6,13 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.15] — 2026-12-15
+
+### Changed
+
+- **`workflow` 0.2.1 → 0.2.2** — rmap skill resynced from its include: `rmap delegate` names the owning spec file for each rule in `spec_changes`.
+- **`scripts/sync-skills-from-includes.sh`** also syncs Codex: every existing `~/.codex/skills/core-<stem>/SKILL.md` gets its body from the matching include (frontmatter preserved, no Codex skill is created). `CLAUDE.md` and `AGENTS.md` describe it.
+
 ## [0.2.14] — 2026-12-09
 
 ### Changed
