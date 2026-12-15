@@ -623,6 +623,33 @@
       "created_at": "2026-12-03",
       "scored_at": "2026-12-03",
       "cross_repo": []
+    },
+    {
+      "id": 18,
+      "phase": 2,
+      "bundle": "stack-hygiene",
+      "status": "pending",
+      "title": "Idea: Stop hook that lists what a session leaves open (close-out check)",
+      "scores": {
+        "d": 4,
+        "b": 5,
+        "u": 5
+      },
+      "eff": 1.25,
+      "dep_layer": 0,
+      "unlocks": 0,
+      "markers": [],
+      "depends_on": [],
+      "acceptance_criteria": [
+        "When a session stops, the hook prints the herdr panes, background jobs, containers and git worktrees the session started and that still exist",
+        "It lists only what this session created (tracked at creation time), never other agents' panes or jobs",
+        "It only reports; it closes and deletes nothing",
+        "No output when nothing is left open; no failure when herdr or podman is absent"
+      ],
+      "body": "Idea from the user, 2026-12-07; not decided. The global agent rules (~/.agents/AGENTS.md, section \"Close-out\") now require agents to close their herdr panes, stop what they started and remove their leftovers before calling a task done. A text rule can be forgotten; a Stop hook would show the leftovers every time. Open questions: how to attribute panes and jobs to a session (a PostToolUse record of `herdr pane split`, `run_in_background` and `git worktree add` is one way), which plugin it belongs in, and whether it should block the stop or only remind.\n",
+      "created_at": "2026-12-07",
+      "scored_at": "2026-12-07",
+      "cross_repo": []
     }
   ]
 }

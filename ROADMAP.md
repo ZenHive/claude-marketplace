@@ -41,4 +41,5 @@
 | Task 15 | ⬜ | 🎁 **stack-hygiene** · dep-audit: run cargo audit per native/*/ crate, separate audit failure from advisory [D:3/B:5/U:4 → Eff:1.5] 🚀 |
 | Task 16 | ⬜ | 🎁 **stack-hygiene** · harness check-target-behind-origin: don't go silent without GNU timeout (macOS) [D:2/B:4/U:3 → Eff:1.75] 🚀 |
 | Task 17 | ⬜ | 🎁 **stack-hygiene** · prefer-test-json / prefer-dialyzer-json: stop auto-allowing compound commands [D:3/B:6/U:5 → Eff:1.83] 🚀 |
+| Task 18 | ⬜ | 🎁 **stack-hygiene** · Idea: Stop hook that lists what a session leaves open (close-out check) [D:4/B:5/U:5 → Eff:1.25] 📋 |
 <!-- TASKS:END -->
