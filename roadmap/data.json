@@ -650,6 +650,33 @@
       "created_at": "2026-12-07",
       "scored_at": "2026-12-07",
       "cross_repo": []
+    },
+    {
+      "id": 19,
+      "phase": 2,
+      "bundle": "stack-hygiene",
+      "status": "done",
+      "title": "Return silently for inactive Elixir hooks in Codex",
+      "scores": {
+        "d": 1,
+        "b": 4,
+        "u": 4
+      },
+      "eff": 4.0,
+      "dep_layer": 0,
+      "unlocks": 0,
+      "markers": [],
+      "depends_on": [],
+      "acceptance_criteria": [
+        "All four Bash hooks exit successfully with empty stdout for pwd",
+        "Mix rewrites and explicit denials remain intact"
+      ],
+      "body": "Codex rejects suppressOutput from PreToolUse. Use successful empty output for no-op hooks in the shared and packaged library.",
+      "created_at": "2026-12-16",
+      "done_at": "2026-12-16",
+      "scored_at": "2026-12-16",
+      "implemented": "Inactive hooks return success with empty stdout. Checked all four Bash hooks, both Mix rewrites and denial behavior in source and the installed Codex plugin.",
+      "cross_repo": []
     }
   ]
 }

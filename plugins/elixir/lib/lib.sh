@@ -98,10 +98,10 @@ Run '$command_hint' to see the full output."
 # JSON Output Helpers
 # ============================================================================
 
-# Emit suppress output JSON
+# Codex accepts an empty successful response for inactive hooks.
 # Usage: emit_suppress_json
 emit_suppress_json() {
-  jq -n '{"suppressOutput": true}'
+  return 0
 }
 
 # ============================================================================

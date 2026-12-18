@@ -113,10 +113,10 @@ fi
 echo ""
 echo "emit_suppress_json:"
 RESULT=$(emit_suppress_json)
-if echo "$RESULT" | jq -e '.suppressOutput == true' > /dev/null 2>&1; then
-  pass "valid suppress JSON"
+if [[ -z "$RESULT" ]]; then
+  pass "inactive hooks produce no output"
 else
-  fail "valid suppress JSON"
+  fail "unexpected output from inactive hook: $RESULT"
 fi
 
 # Test extract_git_dir
