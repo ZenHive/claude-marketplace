@@ -52,7 +52,7 @@ Run formal proofs explicitly via `mix test --only laws` (never unguarded in plai
 
 ### Float Limitation (Lynx 0.4 — Verified in `deps/lynx/Lean`)
 
-Floats are modeled bit-accurately as IEEE binary64 (`deps/lynx/Lean/Lynx/Term/FiniteFloat.lean:13-16`), **but `FiniteFloat.sub` (`FiniteFloat.lean:125`) is `@[no_expose] public def sub`** with no public subtraction lemmas (`Modules/Erlang/erlang/Guards.lean:220-228`; `abs/1` flips `negative := false` at `Guards.lean:748-751`).
+Floats are modeled bit-accurately as IEEE binary64 (`deps/lynx/Lean/Lynx/Term/FiniteFloat.lean:13-16`), **but `FiniteFloat.add` (`FiniteFloat.lean:101`) and `FiniteFloat.sub` (`FiniteFloat.lean:125`) are `@[no_expose]`** with no public rounding/finiteness lemmas (`Modules/Erlang/erlang/Guards.lean:237-264`; `abs/1` flips `negative := false` at `Guards.lean:748-751`).
 
 - Unconditional or polymorphic laws (e.g. `replace?(quote, nil, threshold) == true`, `orders/2` structure) hold for arbitrary terms including floats.
 - General algebraic float inequalities (e.g. `abs(a - b) > threshold`) cannot be proved in Lean in Lynx 0.4. Scope threshold proofs explicitly to integers (or `Decimal`), name the laws accurately, and document the boundary in `@moduledoc`.
@@ -74,12 +74,12 @@ Floats are modeled bit-accurately as IEEE binary64 (`deps/lynx/Lean/Lynx/Term/Fi
    rename_i b
    ```
 2. **Pass `Canonical` hypotheses when calling an earlier law:** Every generated law theorem has an extra `canonical_<var> : Lynx.Term.Canonical var` hypothesis per parameter. Calling a prior law `«base_law/n»` in the same `laws` block requires supplying `‹_›` for each canonical argument.
-3. **Share lemmas via a central reference law:** Without Lean postludes, put shared heavy proof work in one central equivalence/reference law in the `laws` block, then derive readable domain laws from `«central_law/n»`.
+3. **Share lemmas via `postlude/1` or a central reference law:** `Lynx.Case.prelude/1` and `postlude/1` (`lib/lynx/case.ex:1696-1772`) load shared `.lean` directories before/after translated modules (postludes can import translated modules and share lemmas across laws/groups). For inline-only tests without a postlude, put shared heavy proof work in one central equivalence/reference law in the `laws` block and derive readable domain laws from `«central_law/n»`.
 4. **`>=` in `requires:` needs `Ordering.isGE_iff_ne_lt`:** Elixir `>=/2` translates to `(compare a b).isGE`. Without `Ordering.isGE_iff_ne_lt` in `simp`, `omega` fails with a misleading counterexample.
 5. **Map key order is source-order sensitive:** Lynx models maps as association lists in source order (`%Decimal{sign: ..., coef: ..., exp: ...}` vs. `Decimal.new(int)` can emit different field orders). Match the exact generated key order in lemma statements.
 6. **`if` inside Elixir helpers:** Translated `match` expressions do not reduce automatically under `simp`; prove a small equation lemma per helper using `by_cases`.
 7. **`Enum.map` / `Enum.reduce` protocol cycles:** Using `Enum` in `ensures:` in Ecto/Phoenix dependency graphs can fail translation with cyclic module calls (`DBConnection.PrepareStream`). Use `cutoff_impls Enumerable, except: [List]` or small pattern-matching helper functions.
-8. **Suppress false `unusedSimpArgs` warnings:** Pass `"linter.unusedSimpArgs": false` in `laws ..., options: [...]` when case-split branches depend on simp arguments the linter flags.
+8. **Suppress noisy `unusedSimpArgs` warnings only when needed:** Pass `"linter.unusedSimpArgs": false` in `laws ..., options: [...]` if large multi-branch `simp` calls emit noisy warnings after proofs pass.
 9. **Fast iteration & silent-timeout detection:**
    - Generate Lean + `.olean` files once with `LYNX_DEBUG=olean` (writes to `tmp/<TestModule>/<group>/`).
    - Iterate directly with `lean -j 2` under `flock` + `MemoryMax=8G` (`LEAN_PATH=$D:$PWD/deps/lynx/Lean/.lake/build/lib/lean`).

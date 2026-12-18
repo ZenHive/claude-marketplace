@@ -47,6 +47,7 @@ ZenHive's own packages and conventions only.
   `program-facts`, `pi-elixir`, `vibe`, `vibe-kit`, `vibe-actions`,
   `hex-playground`, `quackdb`, `fsst`, `phoenix-replay`, `cringe`, `ttycast`,
   `theoria`, `muex`, `systemdkit`, `host-kit`, `safe-rpc`, `unitctl`
+- native: `lynx`
 
 ### elixir-volt
 - synced ← includes: `oxc`, `quickbeam`, `elixir-volt`, `npm-ci-verify`,

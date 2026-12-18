@@ -6,6 +6,12 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.16] — 2026-12-19
+
+### Added
+
+- **`elixir` 0.4.6 → 0.4.7** — new native `lynx` skill (`plugins/elixir/skills/lynx/SKILL.md`) covering Lean 4 / Lynx 0.4 setup (`mise exec lean@4.36.0`, `ExUnit.start(exclude: [:laws])`), mandatory host-wide OOM/thread guardrails (`flock`, `MemoryMax=12G`, `MemorySwapMax=0`, `LYNX_JOBS=2 LEAN_NUM_THREADS=2`, finite `maxHeartbeats`), `Decimal 3.2.0` and `FiniteFloat` boundaries, and runtime-verified proof patterns.
+
 ## [0.2.15] — 2026-12-15
 
 ### Changed
