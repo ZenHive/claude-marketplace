@@ -629,3 +629,27 @@ implemented = "Inactive hooks return success with empty stdout. Checked all four
 created_at = "2026-12-16"
 scored_at = "2026-12-16"
 done_at = "2026-12-16"
+
+[[task]]
+id = 20
+phase = 2
+bundle = "stack-hygiene"
+status = "pending"
+title = "Detect package-shipped agent skills and usage rules in the include drift check"
+scores = { d = 2, b = 3, u = 3 }
+acceptance_criteria = ["Drift check output names packages that ship skills or usage rules", "zen-websocket include either points to USAGE_RULES.md or is reconciled with it"]
+body = "Hex packages increasingly ship their own agent guidance: phoenix_replay 0.6 ships skills/phoenix-replay-{setup,debugging}/SKILL.md, zen_websocket 0.9 ships USAGE_RULES.md. Extend ~/.claude/scripts/includes-drift-check.sh to flag pinned packages whose latest tarball contains skills/*/SKILL.md or usage-rules files, so the include can become a thin pointer instead of a duplicate. Also review zen-websocket.md (297 lines) against the shipped USAGE_RULES.md (729 lines) and reduce duplication. Check .agents/skills/, .claude/skills/ and global skills before starting and report which were applied."
+created_at = "2026-12-18"
+scored_at = "2026-12-18"
+
+[[task]]
+id = 21
+phase = 2
+bundle = "stack-hygiene"
+status = "pending"
+title = "Let MH-1 allow frontmatter-only edits to synced SKILL.md files"
+scores = { d = 1, b = 2, u = 3 }
+acceptance_criteria = ["A description-only Edit on a synced SKILL.md passes the hook", "A body Edit is still denied with the redirect message"]
+body = "scripts/hooks/block-skill-edits.sh denies every Edit to a mapped SKILL.md, but the sync script preserves frontmatter, so description updates are legitimate and currently need a scripted workaround. Allow edits whose old_string lies entirely inside the frontmatter block. Check .agents/skills/, .claude/skills/ and global skills before starting and report which were applied."
+created_at = "2026-12-18"
+scored_at = "2026-12-18"

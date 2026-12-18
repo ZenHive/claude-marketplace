@@ -43,4 +43,6 @@
 | Task 17 | ⬜ | 🎁 **stack-hygiene** · prefer-test-json / prefer-dialyzer-json: stop auto-allowing compound commands [D:3/B:6/U:5 → Eff:1.83] 🚀 |
 | Task 18 | ⬜ | 🎁 **stack-hygiene** · Idea: Stop hook that lists what a session leaves open (close-out check) [D:4/B:5/U:5 → Eff:1.25] 📋 |
 | Task 19 | ✅ | 🎁 **stack-hygiene** · Return silently for inactive Elixir hooks in Codex [D:1/B:4/U:4 → Eff:4.0] 🎯 |
+| Task 20 | ⬜ | 🎁 **stack-hygiene** · Detect package-shipped agent skills and usage rules in the include drift check [D:2/B:3/U:3 → Eff:1.5] 🚀 |
+| Task 21 | ⬜ | 🎁 **stack-hygiene** · Let MH-1 allow frontmatter-only edits to synced SKILL.md files [D:1/B:2/U:3 → Eff:2.5] 🎯 |
 <!-- TASKS:END -->
