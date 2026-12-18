@@ -10,13 +10,13 @@ allowed-tools: Read, Bash, Grep, Glob
 
 Finds code duplication by analyzing abstract syntax trees rather than text — `fn(a, b) -> a + b end` and `fn(x, y) -> x + y end` are the same code. Three clone types: exact (I), renamed-variable/changed-literal (II), near-miss structural (III). Ships a Credo plugin, Mix compiler hook, and LSP server.
 
-**Min version: `{:ex_dna, "~> 1.5", only: [:dev, :test], runtime: false}`.** Pinned at v1.5.4.
+**Min version: `{:ex_dna, "~> 1.6", only: [:dev, :test], runtime: false}`.** Pinned at v1.6.0.
 
 **The PostToolUse hook runs `mix ex_dna` bare — Type I (exact) detection, default mass 30, console output, exits 1 on any clone.**
 
 **Three normalization passes feed BLAKE2b hashing:** strip line/column metadata → rename variables to positional placeholders (`$0`, `$1`) → optionally abstract literals → optionally flatten pipes → sort struct/map fields. Fingerprints are cached in `.ex_dna_cache` (add to `.gitignore`) for incremental re-runs.
 
-**Performance:** Plausible (465 files) ~1 second; Ash (554 files) ~6 seconds for full Type-I/II/III.
+**Performance:** Plausible (465 files) ~1 second; Ash (554 files) ~6 seconds for full Type-I/II/III. 1.6.0 uses several times less memory and processes each file in a single fingerprint pass.
 
 **Caveat:** Type-III near-miss clones (tree edit distance + Jaccard) can be noisy on large brownfield projects — raise `--min-fuzzy-mass` or `--min-mass` before enabling `--min-similarity`.
 
@@ -51,6 +51,9 @@ mix ex_dna --min-occurrences 3           # only report 3+ occurrence groups
 # CI budget:
 mix ex_dna --max-clones 10               # exit 1 only above threshold, not always
 
+# Incremental (1.6.0+):
+mix ex_dna --cache                       # skip unchanged files using the incremental cache
+
 # Output:
 mix ex_dna --format json                 # machine-readable
 mix ex_dna --format html                 # self-contained browsable report
@@ -80,7 +83,10 @@ mix ex_dna.lsp
 | `max_module_forms` | `--max-module-forms` | `200` | Max top-level forms for sibling-window detection |
 | `ignore` | `--ignore` | `[]` | Glob patterns to exclude |
 | `output_file` | `--output` | format default | Output path for html/sarif |
-| `parse_timeout` | — | `5000` | Max ms per file (kills hung parses) |
+| `cache` | `--cache` | `false` | Reuse incremental cache; skip files unchanged since last run (1.6.0+) |
+| `cache_path` | — | `.ex_dna_cache` | Path to the cache directory (1.6.0+) |
+| `on_error` | — | `:warn` | `:warn` = print warning and skip file; `:raise` = raise `ExDNA.Detection.AnalysisError` (1.6.0+) |
+| `parse_timeout` | — | `5000` | Max ms per file; the only parsing time budget since 1.6.0 (stage timeouts removed) |
 | — | `--max-clones` | — | Clone budget (exit 1 only above this count) |
 | — | `--format` | `console` | `console`, `json`, `html`, or `sarif` |
 
@@ -154,7 +160,10 @@ Or add directly to `:enabled` checks and disable the built-in:
   literal_mode: :abstract,
   excluded_macros: [:schema, :pipe_through],
   normalize_pipes: true,
-  min_similarity: 0.85
+  min_similarity: 0.85,
+  on_error: :warn,          # 1.6.0+: :warn (default) = skip; :raise = raise AnalysisError
+  cache: true,              # 1.6.0+: reuse incremental cache
+  cache_path: ".ex_dna_cache"  # 1.6.0+: cache directory (default shown)
 ]},
 {Credo.Check.Design.DuplicatedCode, false}
 ```
@@ -170,7 +179,7 @@ def project do
 end
 ```
 
-Cache stored in `.ex_dna_cache` — add to `.gitignore`.
+Cache stored in `.ex_dna_cache` — add to `.gitignore`. The `compile.ex_dna` task name was fixed in 1.6.0; update Mix if the task was not found with 1.5.x.
 
 ### LSP Server (Neovim example)
 
@@ -221,8 +230,9 @@ Suggestions are named after the dominant struct, call, or pattern (`build_change
 | Custom `@attrs` flagged as clones | All non-reserved module attributes are fingerprinted | Add to `ignored_attributes` in `.ex_dna.exs` |
 | Type-III run very slow | `--min-fuzzy-mass` defaults to `min_mass * 2` — small value scans many candidates | Raise `--min-fuzzy-mass 80` or `--min-mass 50` before enabling Type-III |
 | Clone numbers shift between `mix ex_dna` and `mix ex_dna.explain` | Different paths or flags were used | Pass identical paths + flags to both commands |
-| `mix ex_dna` not found | Not in `deps` or `runtime: false` omitted | Ensure `{:ex_dna, "~> 1.5", only: [:dev, :test], runtime: false}` |
+| `mix ex_dna` not found | Not in `deps` or `runtime: false` omitted | Ensure `{:ex_dna, "~> 1.6", only: [:dev, :test], runtime: false}` |
 | Incremental cache stale after branch switch | `.ex_dna_cache` fingerprints reference old ASTs | `rm -rf .ex_dna_cache` and re-run |
+| `ExDNA.Detection.AnalysisError` raised | `on_error: :raise` set and a file fails to parse | Switch to `on_error: :warn` to skip bad files, or fix the offending file |
 
 ### DO NOT
 
@@ -239,7 +249,7 @@ Suggestions are named after the dominant struct, call, or pattern (`build_change
 ### Dependencies
 
 ```elixir
-{:ex_dna, "~> 1.5", only: [:dev, :test], runtime: false}
+{:ex_dna, "~> 1.6", only: [:dev, :test], runtime: false}
 ```
 
 No additional runtime deps beyond the BEAM. Requires Elixir 1.18+. Optional: `{:credo, "~> 1.7"}` for Credo integration (ExDNA reuses Credo's parsed ASTs when both are present).

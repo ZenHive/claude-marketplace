@@ -6,6 +6,12 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.18] — 2026-12-19
+
+### Changed
+
+- **`elixir` 0.4.8 → 0.4.9** — `ex-dna` skill resynced to ex_dna 1.6.0 (`--cache`, `cache_path`, `on_error`, `parse_timeout` as the only parse budget). Inactive Bash hooks now exit successfully with empty stdout instead of emitting `suppressOutput`, which Codex rejects for PreToolUse.
+
 ## [0.2.17] — 2026-12-19
 
 ### Changed
