@@ -12,13 +12,13 @@ Write properties (`requires:` / `ensures:`) in Elixir/Erlang with `Lynx.Case`; L
 
 - **Dependency (`mix.exs`):** `{:lynx, "~> 0.4", only: :test}` (requires Elixir 1.18+).
 - **Toolchain file (`lean-toolchain` at repo root):** match Lynx's bundled version (`leanprover/lean4:v4.36.0` for Lynx 0.4). On Linux `aarch64`, Lean 4.36.0 + Lake run via `mise exec lean@4.36.0 -- ...`.
-- **Mandatory `test/test_helper.exs` exclusion:** `Lynx.Case` tags every `laws` block with `:laws` (`deps/lynx/lib/lynx/case.ex:2053`). Always exclude `:laws` from ordinary test runs so `mix test` stays fast, Lean-free, and OOM-safe:
+- **Mandatory `test/test_helper.exs` exclusion:** `Lynx.Case` tags every `laws` block with `:laws` (`deps/lynx/lib/lynx/case.ex:2053`). Always exclude `:laws` (or a dedicated `@moduletag :lynx`) from ordinary test runs so `mix test` stays fast, Lean-free, and OOM-safe:
 
 ```elixir
 ExUnit.start(exclude: [:laws])
 ```
 
-Run formal proofs explicitly via `mix test --only laws` (never unguarded in plain `mix test`).
+Run formal proofs explicitly via `mix test --only laws` (or a dedicated `mix test.lynx` alias that defaults `LYNX_JOBS=2`, `LEAN_NUM_THREADS=2`, and `--max-cases 1` unless caller-overridden) — never unguarded in plain `mix test`.
 
 - **ExUnit timeout:** Default 60s kills non-trivial proofs (e.g. `Decimal`). Set `@moduletag timeout: 600_000` (or `900_000`) on heavy law modules.
 - **Formatting:** Unless `:lynx` is listed in `import_deps` in `.formatter.exs`, `mix format` adds parens to `law(...)` and `cutoff(...)`. Always verify `mix format --check-formatted`.
@@ -64,6 +64,17 @@ Floats are modeled bit-accurately as IEEE binary64 (`deps/lynx/Lean/Lynx/Term/Fi
 - **Prefer fractional `%Decimal{sign, coef, exp}` structs** (passing directly through `Decimal.new(%Decimal{})`) over integer-only proofs: same-exponent fractional structs (`-6000 <= exp <= 6000`, `|coef| < 10^18`) prove real fractional `negate`/`abs`/`compare` in ~70s uncached without `Decimal.parse/2` string loops or `pow10/1` alignment blowup.
 - Explicitly document in `@moduledoc` what stays outside the Lean proof (e.g. `Decimal.parse/2` string parsing, mixed-exponent alignment, non-default Process Dictionary contexts).
 
+### Concurrent & `server_law` Patterns (Lynx 0.4 — Runtime-Verified)
+
+- **ETS & Clock boundaries (`ets.lean:17,46`):** Lynx 0.4 models `:set`, `:bag`, and `:duplicate_bag` ETS tables by reference (not `:named_table`) and does not model `:erlang.monotonic_time/1`. Extract a thin `@doc false` core function accepting the ETS table ref and a clock callback (keeping the public wrapper unchanged) rather than mocking the protocol.
+- **Untimed timers & `reaches:` DFS trap (`Reduction.lean:120-149`):** `receive ... after n` (`n > 0`) may expire at any step. In Lynx 0.4, `Lynx.Concurrent.Kernel.witness` runs an unmemoized DFS in successor order, diving into `.timeout` branches and exhausting even 20M-visit budgets on small wait/wake protocols. Workaround: supply an untrusted `prelude/1` schedule that prefers non-`.timeout` steps to `Lynx.reachable_of_schedule` + `by lynx_concurrent_kernel` — Lean's kernel still verifies the trace (`Config.reaches`). Pair untimed `ensures:` laws (which must accept the exact timeout error) with a `reaches:` law proving the non-timeout path actually succeeds.
+- **Independent `Lynx.Collector` ledger & negative controls:** For `server_law`, track an independent `Lynx.Collector` history that validates **both** grants and refusals (otherwise a server rejecting every request passes vacuously) and assert invariants against constant expectations (e.g. scaled limit equals initial limit, not mutable `state.limit`). Verify every law with temporary negative controls (forced refusal, mutated invariant, broken timeout) before accepting it.
+- **Kernel reduction boundaries vs. `trust: :native`:** Lean's kernel cannot reduce three patterns in Lynx 0.4:
+  1. `termination_suffix(..., ~LEAN"partial_fixpoint")` — elaborates via `noncomputable Lean.Order.fix` (e.g. `Integer.pow/2` → `Kernel.integer_pow/3`);
+  2. Map enumeration (`Enum.filter`, `Map.new`, `:maps.fold`) — `Lynx.Term.mapEnumeration` is `opaque` to the kernel (`Lean/Lynx/Runner/Elab.lean:626-682`);
+  3. Multi-caller concurrent state spaces whose `MemoHint` (`checkGuidedTerm`) + kernel reduction exceed host memory even at small depths, whereas compiled `trust: :native` (`checkMemo`) fits in `< 1 GiB`.
+  Default to pure kernel proofs. Use `trust: :native` **only** with explicit operator opt-in, clear `@moduledoc` labeling explaining the exact boundary, and negative controls.
+
 ## Runtime-Verified Proof Pitfalls & Recipes
 
 1. **Never chain `cases` across many `Lynx.Term` variables:** `cases a <;> cases b <;> cases c <;> cases d <;> cases e` creates ~10^5 subgoals and silently times out. Case-split one variable at a time:
@@ -89,7 +100,7 @@ Floats are modeled bit-accurately as IEEE binary64 (`deps/lynx/Lean/Lynx/Term/Fi
 
 ## Review & Acceptance Checklist
 
-- Zero `sorry`, zero `skip`, zero `trust: :native`, zero untrusted axioms, finite `maxHeartbeats` (never `0`).
+- Zero `sorry`, zero `skip`, zero untrusted axioms, finite `maxHeartbeats` (never `0`). Zero `trust: :native` by default; if a Lynx 0.4 kernel boundary requires `trust: :native`, get explicit operator approval, label it clearly in `@moduledoc` and on each law, and verify with negative controls.
 - `requires:` is non-vacuous (satisfiable by real domain inputs) and domain restrictions (e.g. same-exponent decimals, integer bounds) are stated honestly in `@moduledoc` and law names.
 - Final verification run uncached (`LYNX_CACHE=0`) at least once on changed law groups under `flock` + `MemoryMax=12G` + `MemorySwapMax=0` + `LYNX_JOBS=2 LEAN_NUM_THREADS=2`.
 - Plain `mix test test/laws/` reports `0 tests, N excluded` (verifying `test/test_helper.exs` protects ordinary test runs).

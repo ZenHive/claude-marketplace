@@ -6,6 +6,12 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.17] — 2026-12-19
+
+### Changed
+
+- **`elixir` 0.4.7 → 0.4.8** — expanded `lynx` skill (`plugins/elixir/skills/lynx/SKILL.md`) with runtime-verified concurrent & `server_law` patterns from the `mpp` pilot: ETS/clock boundary extraction, untimed-timer `reaches:` DFS trap + untrusted `prelude/1` schedule witnesses, `Lynx.Collector` grant/refusal validation + negative controls, `mix test.lynx` safe defaults, and Lynx 0.4 kernel reduction boundaries (`partial_fixpoint` / `Lean.Order.fix`, `mapEnumeration`, `MemoHint` memory) vs. labeled `trust: :native`.
+
 ## [0.2.16] — 2026-12-19
 
 ### Added
