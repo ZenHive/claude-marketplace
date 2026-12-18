@@ -10,15 +10,12 @@ Write properties (`requires:` / `ensures:`) in Elixir/Erlang with `Lynx.Case`; L
 
 ## Setup & Toolchain
 
-- **Dependency (`mix.exs`):** `{:lynx, "~> 0.4", only: :test}` (requires Elixir 1.18+).
+- **Dependency (`mix.exs`):** `{:lynx, "~> 0.4", only: :lynx}` (requires Elixir 1.18+). **Never use `only: :test`:** Lynx 0.4's `compile` alias (`deps/lynx/mix.exs:21`) unconditionally invokes `lake build`, breaking clean `mix test` / `mix precommit` on machines or CI runners without Lean/`lake` before ExUnit exclusions apply. `mix deps.get` still locks `:lynx` across all envs.
 - **Toolchain file (`lean-toolchain` at repo root):** match Lynx's bundled version (`leanprover/lean4:v4.36.0` for Lynx 0.4). On Linux `aarch64`, Lean 4.36.0 + Lake run via `mise exec lean@4.36.0 -- ...`.
-- **Mandatory `test/test_helper.exs` exclusion:** `Lynx.Case` tags every `laws` block with `:laws` (`deps/lynx/lib/lynx/case.ex:2053`). Always exclude `:laws` (or a dedicated `@moduletag :lynx`) from ordinary test runs so `mix test` stays fast, Lean-free, and OOM-safe:
-
-```elixir
-ExUnit.start(exclude: [:laws])
-```
-
-Run formal proofs explicitly via `mix test --only laws` (or a dedicated `mix test.lynx` alias that defaults `LYNX_JOBS=2`, `LEAN_NUM_THREADS=2`, and `--max-cases 1` unless caller-overridden) — never unguarded in plain `mix test`.
+- **Isolate `*_lynx_test.exs` in `MIX_ENV=lynx` (`mix.exs`):**
+  - Set `preferred_envs: ["test.lynx": :lynx]` in `cli/0`, and have `test_lynx/1` default `LYNX_JOBS=2`, `LEAN_NUM_THREADS=2`, `--max-cases 1`, guard `Mix.env() == :lynx`, and set `System.put_env("MIX_ENV", "lynx")` when unset (`Mix.Tasks.Test` otherwise rejects non-`:test` envs).
+  - Split both `test_load_filters` **and** `test_ignore_filters` by `Mix.env()` (`Mix.Tasks.Test` checks `test_load_filters` *before* `test_ignore_filters`): under `:lynx`, load only `*_lynx_test.exs` and ignore `~r{^test/support/}` + other `*_test.exs` (keeps `elixirc_paths(:lynx)` at `["lib"]` so `:test`-only deps are not pulled in and `--warnings-as-errors` stays clean); outside `:lynx`, exclude `*_lynx_test.exs` from `test_load_filters` and ignore `~r{_lynx_test\.exs$}` in `test_ignore_filters`.
+  - Keep `ExUnit.configure(exclude: [:laws])` (or `:lynx`) in `test/test_helper.exs` as defense in depth so `MIX_ENV=lynx mix test` never runs Lean proofs unless opted in (`mix test.lynx` / `--only lynx`).
 
 - **ExUnit timeout:** Default 60s kills non-trivial proofs (e.g. `Decimal`). Set `@moduletag timeout: 600_000` (or `900_000`) on heavy law modules.
 - **Formatting:** Unless `:lynx` is listed in `import_deps` in `.formatter.exs`, `mix format` adds parens to `law(...)` and `cutoff(...)`. Always verify `mix format --check-formatted`.
@@ -103,4 +100,5 @@ Floats are modeled bit-accurately as IEEE binary64 (`deps/lynx/Lean/Lynx/Term/Fi
 - Zero `sorry`, zero `skip`, zero untrusted axioms, finite `maxHeartbeats` (never `0`). Zero `trust: :native` by default; if a Lynx 0.4 kernel boundary requires `trust: :native`, get explicit operator approval, label it clearly in `@moduledoc` and on each law, and verify with negative controls.
 - `requires:` is non-vacuous (satisfiable by real domain inputs) and domain restrictions (e.g. same-exponent decimals, integer bounds) are stated honestly in `@moduledoc` and law names.
 - Final verification run uncached (`LYNX_CACHE=0`) at least once on changed law groups under `flock` + `MemoryMax=12G` + `MemorySwapMax=0` + `LYNX_JOBS=2 LEAN_NUM_THREADS=2`.
-- Plain `mix test test/laws/` reports `0 tests, N excluded` (verifying `test/test_helper.exs` protects ordinary test runs).
+- `:lynx` is absent from `Mix.Project.deps_paths()` in `:test`/`:dev`, and `MIX_ENV=test mix compile` + `mix test` pass without `lake` on `PATH` (verifying ordinary test/precommit runs stay Elixir-only).
+- Client choice domains in `server_law` actually exercise every state-mutating branch (e.g., rescaling with non-empty open state), confirmed with a temporary negative mutation.

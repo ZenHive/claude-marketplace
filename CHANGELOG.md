@@ -6,6 +6,12 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.20] — 2026-12-19
+
+### Changed
+
+- **`elixir` 0.4.10 → 0.4.11** — updated `lynx` skill (`plugins/elixir/skills/lynx/SKILL.md`) to scope `:lynx` to a dedicated `only: :lynx` Mix env (with `preferred_envs` + `test_load_filters`/`test_ignore_filters` split) instead of `only: :test`, preventing Lynx's `lake build` compile hook from breaking Elixir-only `:test`/`precommit` runs; added negative-mutation coverage check for `server_law` choice domains.
+
 ## [0.2.19] — 2026-12-19
 
 ### Changed
