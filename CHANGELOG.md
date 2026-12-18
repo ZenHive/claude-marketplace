@@ -6,6 +6,13 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.19] — 2026-12-19
+
+### Changed
+
+- **`elixir` 0.4.9 → 0.4.10** — `phoenix-replay` skill rewritten for phoenix_replay 0.6.2 (the 0.2-era API is gone since the 0.3 rewrite); it now points to the setup and debugging skills the package ships and covers `PhoenixReplay.Trace`, tail sampling, collectors and redaction.
+- `dep-audit` README gains the `/plugin install` line.
+
 ## [0.2.18] — 2026-12-19
 
 ### Changed

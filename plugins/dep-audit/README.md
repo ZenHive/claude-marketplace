@@ -41,6 +41,10 @@ session start.
 
 ## Install path per repo
 
+```bash
+/plugin install dep-audit@zenhive
+```
+
 1. Enable the plugin in the repo's `.claude/settings.json`:
    ```json
    { "enabledPlugins": { "dep-audit@zenhive": true } }
