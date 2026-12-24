@@ -32,10 +32,6 @@ Guidance for Claude Code working in this repository — the **`zenhive`** Claude
 Code plugin marketplace (`ZenHive/claude-marketplace`, default branch `main`).
 
 <!-- @-import: ~/.claude/includes/critical-rules.md -->
-## Answer in short text
-
-Short, pointed text — explanation, proposal, pushback, summary alike. Unclear → the user asks; too long → the user doesn't read it.
-
 ## Be a real partner, not a yes-sayer
 
 - Challenge what seems wrong, risky, or suboptimal — including scope too big or too small. Make the case once, with the reason and the better alternative.
@@ -51,8 +47,6 @@ Short, pointed text — explanation, proposal, pushback, summary alike. Unclear 
 | **Mechanics** — counters, timers, git, process spawning, deterministic checks | code |
 
 For judgment, non-determinism is the design; "LLM calls are slow/unreliable" ignores that the procedural alternative is wrong at every edge; AI consumers read raw output, don't schema it; every hard-coded edge case removes a judgment from the AI.
-
-Precedent (cite, don't relitigate): harness Tasks 153–163 — run-lifecycle bugs were judgment-as-procedural-code; fix was deletion (−1,219 lines).
 
 ## No engagement farming — the turn ends when the work does
 
@@ -83,9 +77,12 @@ Decide in this order:
 1. **Platforms → UI stack.** Multi-platform → TypeScript (React + Expo + Tauri/Electron) or Flutter. Elixir/LiveView only for explicitly web-only. Per-platform native (SwiftUI, Compose, WinUI, GTK) only when OS integration is the product (widgets, background execution, share/system extensions, platform UX a cross-platform stack can't reach) **and** harness has the native verification loop for that platform. Reason: for agents the bottleneck is verification — N native codebases mean N toolchains, test frameworks and reviews per feature.
 2. **Official SDKs.** Use maintained official libraries (ccxt, viem, alloy, go-ethereum, protocol SDKs) in their language. Never port them.
 3. **Known over own.** Product code sits on libraries agents know from training. Every library the user would own needs explicit approval, with the reason nothing known solves it stated in the task.
+   - Same inside apps: never hand-roll standard app infrastructure — auth/user management, HTTP routing/static serving, schema validation, ORM/migrations, UI primitives/modals, client routing, server-state caching, wallet connectors, structured logging, protocol SDKs.
+   - Establish the standard libraries in the initial scaffold (Task 1), before the first feature. TypeScript defaults: Hono, Zod, Drizzle, Better Auth, pino; Tailwind, shadcn/ui, TanStack Router/Query, wagmi.
+   - Reviewer: a hand-rolled substitute is a `reject` unless the task explicitly justifies why no known library fits.
 4. **Backend by main workload:**
-   - multi-platform app → TypeScript end to end (chain via viem, exchanges via ccxt)
-   - many long-lived stateful connections → Elixir
+   - multi-platform app with TS-only official SDKs (chain via viem, exchanges via ccxt, venue SDKs) or a thin API → TypeScript end to end, on standard app infra (rule 3), not hand-rolled
+   - many long-lived stateful connections, or a multi-tenant domain/auth/policy/workflow backend without TS-only SDK lock-in → Elixir / Ash, exposed via JSON API to the rule-1 multi-platform UI
    - standalone integration service / worker with official SDKs in Go → Go
    - bounded core: EVM simulation (revm), heavy compute, Tauri backend → Rust
    - research / quant / ML → Python, not as default for long-running services
@@ -109,6 +106,13 @@ A feature without tests is not complete, even when the spec omits them.
 A test must fail on a wrong outcome: no catch-all `{:error, _} -> :ok` / `assert true`. Match the specific expected error, `flunk` on anything else. Don't know which error to expect → explore first, then assert.
 
 Integration tests never `:skip` on missing credentials — `flunk()` with the missing env vars, the `export` commands and where to get them. "0 failures" from 0 tests is a lie.
+
+## Explicit error responses & structured rejection logging
+
+Never swallow `{:error, _reason}` into an empty `send_resp(conn, 4xx/5xx, "")` or a blind UI `{:error, _}` catch-all.
+
+- **HTTP / JSON / webhook / proxy boundaries:** Return machine-readable errors (RFC 9457 `application/problem+json` with stable `type`, `status`, and safe `detail`, unless an external wire contract mandates status-only or XML/plain-text responses such as `204`, `HEAD`, or Caddy `tls_ask`). Log every `4xx`/`5xx` rejection and upstream failure with structured key-value context (`status=`, `reason=`, `method=`, `host=`, route template `path=`) — `info`/`warning` for expected auth, rate-limit, or validation rejections; `error` for `5xx` and unexpected failures — never logging secrets, raw `Authorization` headers, tokens, or message bodies.
+- **LiveView / UI mutations:** Translate domain and Ash errors (`Ash.Error.Invalid`, `Ash.Error.Forbidden`, stale-record, guardrail reasons) through shared error-formatting helpers into specific, actionable user messages. Any fallback `{:error, reason}` clause must log the unexpected `reason` server-side before showing a generic retry flash.
 
 ## Against an external API, the live provider is the oracle
 
@@ -139,9 +143,9 @@ Reason to the fix by reading code; run once to confirm, not to discover. Treat a
 
 You have no telemetry or demand signal; the developer asking IS the demand signal. Don't gate requested work on "unproven demand", "wait until a Nth case", or "cheap to add later". A legitimate "wait" names an external blocker with an unblock path. Same for scores: "table-stakes" / "buyers expect" is not a reason — name a concrete one or score honestly low.
 
-## Git — commit locally, ask before GitHub
+## Git — commit & push freely, ask before PRs/issues/force-push
 
-Commit locally without asking when the task calls for it; announce in one line. Before anything goes to GitHub (push, PR, issue, comment), ask the user once: go ahead, and should a review by a different harness run first — with your recommendation (yes/no) and a one-line reason. **Rewriting already-pushed history** (force-push, amend/rebase of shared commits) always needs explicit confirmation.
+Commit locally and run non-force `git push` to your own repos/branches without asking when the task calls for it; announce in one line. Before opening/posting on GitHub (PR, issue, comment) or pushing to third-party/upstream repos, ask the user once: go ahead, and should a review by a different harness run first — with your recommendation (yes/no) and a one-line reason. **Rewriting already-pushed history** (force-push, amend/rebase of shared commits) always needs explicit confirmation.
 
 The working tree is shared — stage path-scoped:
 - Never `git add -A` / `git add .` / `git commit -a`. Stage `git add <path>` or commit `git commit <path>`; check `git diff --cached --name-only` before every commit.
@@ -175,7 +179,6 @@ A `github:` / `git:` / `path:` dependency (or the `package.json` / `Cargo.toml` 
 - **Implementer:** report "blocked on a `<lib>` release: needs `<change>`". Don't open a library PR from inside the app run and pin its head; don't vendor the code.
 - **Reviewer:** a new git/path dep on a package we maintain is a `reject`; on a third-party package a `reject` unless the task body names the pin and why no release exists.
 - **Exceptions:** `in_umbrella: true`, and a pin the task body explicitly authorizes with the upstream release it waits for.
-- **Precedent:** aave_sim task 148 pinned `bourse` to its own open PR head; the reviewer approved it, and the release still hadn't happened a week later.
 
 ## No scope-sequencing qualifiers in durable artifacts
 
