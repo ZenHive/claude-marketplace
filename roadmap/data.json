@@ -415,7 +415,6 @@
       "markers": [],
       "depends_on": [],
       "assignee": "codex",
-      "model": "gpt-5.5",
       "acceptance_criteria": [
         "In a mix monorepo, `git commit` from the repo root with staged files only under `packages/<pkg>/` runs every check inside `packages/<pkg>` (the `/tmp/elixir-precommit/<sha>` dir hashes that path) and never compiles the root project.",
         "Staged files under two packages: both are graded; the failure report names the package each finding came from.",
@@ -454,7 +453,6 @@
       "markers": [],
       "depends_on": [],
       "assignee": "codex",
-      "model": "gpt-5.5",
       "acceptance_criteria": [
         "A mix.exs with `files: ~w(lib mix.exs README.md)` (single balanced line) and an alias helper whose *string* mentions `AGENTS.md` within the next 60 lines passes `sync-agents-md.sh --check` cleanly.",
         "A mix.exs that lists AGENTS.md inside a single-line or multi-line `files:` / `extras:` / `groups_for_extras` list still fails with the EXPOSED message.",
@@ -489,7 +487,6 @@
       "markers": [],
       "depends_on": [],
       "assignee": "codex",
-      "model": "gpt-6-astra",
       "acceptance_criteria": [
         "Rendering on a host whose ~/.claude/includes/* is older than the content already committed in AGENTS.md fails loudly (or no-ops with a warning) instead of overwriting newer sections with older ones",
         "A fixture test reproduces the regression (committed AGENTS.md contains a section the local include lacks) and shows the guard firing; normal fresh-host regeneration still writes",
@@ -520,7 +517,6 @@
       "markers": [],
       "depends_on": [],
       "assignee": "codex",
-      "model": "gpt-6-astra",
       "acceptance_criteria": [
         "Every file in ~/.claude/includes/ appears in the mapping table with a class and, for (b)/(c), a target path",
         "Every (b)/(c) row with a roadmap-carrying target has a filed follow-up task id in the table",
