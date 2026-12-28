@@ -10,7 +10,7 @@ allowed-tools: Bash, Read
 
 Run multiple Claude Code sessions in parallel without files landing on the wrong branch. The mechanic: every new branch gets its own worktree under a centralized location, named after a tracking ID, cleaned up when the work merges.
 
-**Scope:** local laptop only — Claude Code on `~/_DATA/code/<repo>/`. Cloud-delegation worktrees (Codex `codex/...`, Cursor `cursor/...`) are governed separately by `delegation-rules.md`, `agent-dispatch.md`, and `agent-pr-review.md`.
+**Scope:** local laptop only — Claude Code on `/src/<Owner>/<repo>/`. Cloud-delegation worktrees (Codex `codex/...`, Cursor `cursor/...`) are governed separately by `delegation-rules.md`, `agent-dispatch.md`, and `agent-pr-review.md`.
 
 ## When to Create a Worktree
 
@@ -39,32 +39,32 @@ The ID becomes both the worktree directory name AND the branch name (or a sensib
 ## Location — Centralized
 
 ```
-~/_DATA/worktrees/<repo>/<id>/
+/src/worktrees/<repo>/<id>/
 ```
 
-- `<repo>` = repo basename (matches `~/_DATA/code/<repo>/` directory name)
+- `<repo>` = repo basename (matches `/src/<Owner>/<repo>/` directory name)
 - `<id>` = the tracking ID from above
 
-**Why centralized:** sibling-of-repo (`~/_DATA/code/<repo>-<id>/`) clutters `~/_DATA/code/`; in-repo (`<repo>/.worktrees/<id>/`) gets traversed by `ripgrep` / `mix deps` / file watchers. A dedicated top-level dir is easy to grep for orphans (`ls ~/_DATA/worktrees/<repo>/`) and stays out of every other tool's path.
+**Why centralized:** sibling-of-repo (`/src/<Owner>/<repo>-<id>/`) clutters `/src/<Owner>/`; in-repo (`<repo>/.worktrees/<id>/`) gets traversed by `ripgrep` / `mix deps` / file watchers. A dedicated top-level dir is easy to grep for orphans (`ls /src/worktrees/<repo>/`) and stays out of every other tool's path.
 
 ## Commands
 
 ```bash
 # Create — branch + worktree in one step
-git worktree add ~/_DATA/worktrees/<repo>/<id> -b <branch>
+git worktree add /src/worktrees/<repo>/<id> -b <branch>
 
 # Existing branch (e.g., picking up someone else's WIP)
-git worktree add ~/_DATA/worktrees/<repo>/<id> <branch>
+git worktree add /src/worktrees/<repo>/<id> <branch>
 
 # List active worktrees in the repo
 git worktree list
 
 # Remove (after PR merge / branch deletion on remote)
-git worktree remove ~/_DATA/worktrees/<repo>/<id>
+git worktree remove /src/worktrees/<repo>/<id>
 git worktree prune
 ```
 
-To start working in a new worktree, open a fresh Claude Code session in that directory: `claude` from `~/_DATA/worktrees/<repo>/<id>/`.
+To start working in a new worktree, open a fresh Claude Code session in that directory: `claude` from `/src/worktrees/<repo>/<id>/`.
 
 ## After PR Merge — Audit Is Deferred
 
@@ -93,7 +93,7 @@ Cleanup trigger: PR merged to base (auto-merge fires from § "PR Auto-Merge"), o
 
 ```bash
 # Same session that completes the PR merge:
-git worktree remove ~/_DATA/worktrees/<repo>/<id>
+git worktree remove /src/worktrees/<repo>/<id>
 git worktree prune
 git branch -d <branch>  # if local branch still around
 ```
@@ -113,7 +113,7 @@ If you forget and later notice an orphan (worktree exists, but `git branch -vv` 
 
 ## What NOT to Do in a Worktree
 
-- **Don't open IEx / Tidewave from a worktree.** Use the host project (`~/_DATA/code/<repo>/`) for runtime exploration. IEx in the worktree creates a parallel `_build` and recompile churn that races with the host session. Mirrors the `agent-pr-review.md` § "Tidewave is verification, not necessarily fix" constraint.
+- **Don't open IEx / Tidewave from a worktree.** Use the host project (`/src/<Owner>/<repo>/`) for runtime exploration. IEx in the worktree creates a parallel `_build` and recompile churn that races with the host session. Mirrors the `agent-pr-review.md` § "Tidewave is verification, not necessarily fix" constraint.
 - **Don't create a worktree for read-only exploration.** Read files in-place from the main checkout. Worktrees are for branch-worthy work that will produce commits.
 - **Don't commit from a non-worktree path** (the main checkout) when the work belongs to a feature branch. If you find yourself about to `git checkout -b` from the main checkout, stop and create a worktree.
 

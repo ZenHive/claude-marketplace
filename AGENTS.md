@@ -77,9 +77,7 @@ Decide in this order:
 1. **Platforms → UI stack.** Multi-platform → TypeScript (React + Expo + Tauri/Electron) or Flutter. Elixir/LiveView only for explicitly web-only. Per-platform native (SwiftUI, Compose, WinUI, GTK) only when OS integration is the product (widgets, background execution, share/system extensions, platform UX a cross-platform stack can't reach) **and** harness has the native verification loop for that platform. Reason: for agents the bottleneck is verification — N native codebases mean N toolchains, test frameworks and reviews per feature.
 2. **Official SDKs.** Use maintained official libraries (ccxt, viem, alloy, go-ethereum, protocol SDKs) in their language. Never port them.
 3. **Known over own.** Product code sits on libraries agents know from training. Every library the user would own needs explicit approval, with the reason nothing known solves it stated in the task.
-   - Same inside apps: never hand-roll standard app infrastructure — auth/user management, HTTP routing/static serving, schema validation, ORM/migrations, UI primitives/modals, client routing, server-state caching, wallet connectors, structured logging, protocol SDKs.
-   - Establish the standard libraries in the initial scaffold (Task 1), before the first feature. TypeScript defaults: Hono, Zod, Drizzle, Better Auth, pino; Tailwind, shadcn/ui, TanStack Router/Query, wagmi.
-   - Reviewer: a hand-rolled substitute is a `reject` unless the task explicitly justifies why no known library fits.
+   - Standard app infrastructure inside apps: `~/.agents/AGENTS.md` § Code (list, Task 1 scaffold, TypeScript defaults, reviewer `reject`).
 4. **Backend by main workload:**
    - multi-platform app with TS-only official SDKs (chain via viem, exchanges via ccxt, venue SDKs) or a thin API → TypeScript end to end, on standard app infra (rule 3), not hand-rolled
    - many long-lived stateful connections, or a multi-tenant domain/auth/policy/workflow backend without TS-only SDK lock-in → Elixir / Ash, exposed via JSON API to the rule-1 multi-platform UI
@@ -97,7 +95,7 @@ Evidence (2026-09 audit): 21 Hex packages with no external dependents; `onchain-
 
 ## Never start the dev server
 
-The user runs each project's dev server (`mix phx.server` and equivalents). Never start it; to verify behavior, ask the user to check the browser.
+The user runs it. Verify in the browser per `~/.agents/AGENTS.md` § Working style, "Browser verification" (Tidewave Connect MCP by default).
 
 ## Tests
 
@@ -143,12 +141,10 @@ Reason to the fix by reading code; run once to confirm, not to discover. Treat a
 
 You have no telemetry or demand signal; the developer asking IS the demand signal. Don't gate requested work on "unproven demand", "wait until a Nth case", or "cheap to add later". A legitimate "wait" names an external blocker with an unblock path. Same for scores: "table-stakes" / "buyers expect" is not a reason — name a concrete one or score honestly low.
 
-## Git — commit & push freely, ask before PRs/issues/force-push
+## Git — shared working tree
 
-Commit locally and run non-force `git push` to your own repos/branches without asking when the task calls for it; announce in one line. Before opening/posting on GitHub (PR, issue, comment) or pushing to third-party/upstream repos, ask the user once: go ahead, and should a review by a different harness run first — with your recommendation (yes/no) and a one-line reason. **Rewriting already-pushed history** (force-push, amend/rebase of shared commits) always needs explicit confirmation.
-
-The working tree is shared — stage path-scoped:
-- Never `git add -A` / `git add .` / `git commit -a`. Stage `git add <path>` or commit `git commit <path>`; check `git diff --cached --name-only` before every commit.
+Commit/push/PR permissions and the path-scoped staging rule: `~/.agents/AGENTS.md` § Git and GitHub. On top of that:
+- Check `git diff --cached --name-only` before every commit.
 - Pre-commit hook trips on a foreign file → `git stash push -- <their paths>`, commit yours, `git stash pop`, re-stage. Never fix someone else's work to clear a hook.
 - Untracked files you didn't create: leave them.
 
@@ -170,7 +166,7 @@ A committed file is public and permanent in git history. Exploit-actionable deta
 
 ## No destructive dependency commands
 
-Never without explicit consent: `mix deps.clean` (incl. `--all`), `mix deps.unlock --all`, `rm -rf _build`, `rm -rf deps`, `mix clean`. Compile error → retry `mix compile` / `mix test`; specific dep → `mix deps.compile <dep> --force`.
+Which commands need consent: `~/.agents/AGENTS.md` § Code. Compile error → retry `mix compile` / `mix test`; specific dep → `mix deps.compile <dep> --force`.
 
 ## Never pin a dependency to git or path — release it
 

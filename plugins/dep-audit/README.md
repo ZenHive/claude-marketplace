@@ -11,7 +11,7 @@ the current repo and runs the matching advisory check:
 
 | Manifest present | Check run | Requires |
 |---|---|---|
-| `mix.lock` | `mix hex.audit` (retired Hex packages) | nothing extra — ships with Hex |
+| `mix.lock` | `mix hex.audit` (retired packages + security advisories) | nothing extra — ships with Hex; advisories need Hex ≥ 2.5 |
 | `mix.lock` | `mix mix_audit` (Hex CVEs) | `:mix_audit` added as a dep |
 | `native/*/Cargo.toml` | `cargo audit` (RustSec advisories) | `cargo-audit` installed |
 | `package.json` | `npm audit` | `npm` on PATH |
@@ -39,6 +39,13 @@ re-runs the checks after `THRESHOLD_DAYS` (7) have passed since the last run
 run found something. Delete the state file to force a re-check on next
 session start.
 
+The watermark is only written when `mix hex.audit` confirmed that advisories
+were checked: it printed `No retired or security advisory packages found`, or
+its finding sections. Ignored and policy-accepted findings count as clean. A
+failed or empty run, or Hex < 2.5 (`No retired packages found`, or the table of
+retired packages), leaves the watermark alone and the next session retries.
+Retired packages from the table are still reported.
+
 ## Install path per repo
 
 ```bash
@@ -52,8 +59,8 @@ session start.
    The hook no-ops cleanly with zero configuration — it's safe to enable
    before any of the tooling below is installed.
 2. **Hex (all seven onchain-stack repos):** `mix hex.audit` needs nothing —
-   it runs immediately. To also get Hex CVE scanning, add `mix_audit` as a
-   dev/test dep:
+   it runs immediately and covers security advisories on Hex ≥ 2.5. For a
+   second source (GitHub advisory mirror), add `mix_audit` as a dev/test dep:
    ```elixir
    {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false}
    ```

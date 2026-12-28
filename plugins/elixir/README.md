@@ -61,7 +61,7 @@ Cursor loads hooks from `~/.cursor/hooks.json` with a different schema.
 Synced from `~/.claude/includes/` (edit the include, re-sync with
 `scripts/sync-skills-from-includes.sh`; never edit the copy):
 
-- **Conventions:** `elixir-setup`, `development-commands`,
+- **Conventions:** `elixir-setup`, `phoenix-setup`, `development-commands`,
   `development-philosophy`, `code-style`, `web-command`
 - **Own packages:** `ex-unit-json`, `dialyzer-json`, `reach`, `agent-economy`,
   `api-toolkit`, `zen-websocket`, `nexus-template`, and the elixir-vibe family

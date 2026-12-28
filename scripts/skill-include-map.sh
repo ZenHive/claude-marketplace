@@ -21,6 +21,7 @@ MAPPINGS=(
   "plugins/elixir/skills/dialyzer-json/SKILL.md:dialyzer-json.md"
   "plugins/elixir/skills/development-commands/SKILL.md:development-commands.md"
   "plugins/elixir/skills/elixir-setup/SKILL.md:elixir-setup.md"
+  "plugins/elixir/skills/phoenix-setup/SKILL.md:phoenix-setup.md"
   "plugins/elixir/skills/web-command/SKILL.md:web-command.md"
   "plugins/elixir/skills/reach/SKILL.md:reach.md"
   "plugins/elixir/skills/agent-economy/SKILL.md:agent-economy.md"

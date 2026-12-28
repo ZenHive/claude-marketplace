@@ -21,7 +21,7 @@ Standard dependencies and tooling for Elixir projects (libraries, CLI tools, esc
 | dialyxir | Dialyzer wrapper | Always |
 | ex_doc | HexDocs + `llms.txt` for AI | Always |
 | doctor | Doc quality gates (@moduledoc, @doc, typespecs) | Always |
-| tidewave | Dev tools + Claude Code MCP | Always |
+| tidewave | Dev tools + Claude Code MCP; **≥ 0.9.2** (CVE-2026-109823: DNS rebinding discloses host paths in 0.8.0–0.9.1) | Always |
 | bandit | HTTP server for Tidewave | Non-Phoenix only |
 | descripex | `api()` macro, JSON Schema, MCP tools, progressive disclosure | Any project with ≥3 public modules |
 | api_toolkit | InboundLimiter, RateLimiter, Metrics, Cache, Provider DSL (see `api-toolkit.md`) | API services |
@@ -55,7 +55,7 @@ defp deps do
     {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
     {:ex_doc, "~> 0.40", only: :dev, runtime: false},
     {:doctor, "~> 0.23", only: [:dev, :test], runtime: false},
-    {:tidewave, "~> 0.5", only: :dev},
+    {:tidewave, "~> 0.9.2", only: :dev},   # >= 0.9.2: CVE-2026-109823
     {:bandit, "~> 1.10", only: :dev},      # non-Phoenix only
     {:ex_dna, "~> 1.5", only: [:dev, :test], runtime: false},
     # reach 2.8.x still declares `ex_ast ~> 0.12.0` upstream. Override it rather than
@@ -154,7 +154,7 @@ defp aliases do
       "dialyzer.json --quiet",
       "reach.check --arch --smells"
     ],
-    ci: ["precommit.full"]
+    ci: ["hex.audit", "precommit.full"]
   ]
 end
 ```
@@ -166,22 +166,29 @@ Relevant live/security verification remains required for the changed behavior.
 **Flag rationale:**
 
 - **`credo --strict --ignore TagTODO,TagFIXME`.** TODO/FIXME are tracked-debt visibility (`development-philosophy.md` § "TODO Comment Requirements"), not regressions. Standalone `mix credo` still surfaces them so an agent can SEE the debt; the gate doesn't fail on them so PRs aren't blocked by accumulated tags. ExSlop rides this step as a Credo plugin — no separate alias entry (see § "ExSlop" below).
+- **`hex.audit`** (`ci` only, first step — Hex requires it before any task that may load the app). Reports retired packages **and** security advisories. A finding sets the exit code when Mix exits, so the later steps still run and `ci` ends red. Fix = bump. No fixed release and a per-id reachability argument → acknowledge that one id in `mix.exs` (`hex: [ignore_advisories: ["<id>"]]`), never a blanket ignore; `--check-unused-ignores` fails on entries that no longer match. Settled ids (cowlib/gun, assent): `elixir-security-adjudications.md` — cite, don't re-derive. tapakly gates through its own `.hex_audit_adjudications.json`. Not in `precommit`: a newly published advisory reds it without a code change.
 - **`doctor --raise`.** Overrides `.doctor.exs` `raise: false` to gate CI without changing local behavior. Redundant if the repo already sets `raise: true`, but harmless. A `doctor` dep without a `doctor` alias step is a dead gate — the dep alone enforces nothing.
 - **`test.json --cover --cover-threshold 85 --summary-only --exclude integration`.** 85% is the project default (cartouche's empirical floor; meaningful bump from 80%, leaves headroom under typical ~87% project coverage). Critical-path repos (signing, money, crypto, wire-format encoders) raise to `95`. `--exclude integration` because the credentials/network for live services are not present in a normal run; run the integration tag separately where they are. **The threshold must live in the alias, not only in `AGENTS.md` prose** — a coverage tier enforced by telling the agent about it is not enforced.
 - **`ex_dna --max-clones 0`.** Zero-tolerance clone gate. Placed in `precommit.full` for the complete project comparison during audit + QA. Generated/vendor clones: configure ExDNA ignore paths, don't relax the threshold.
-- **`sobelow --skip --exit Low`** (full QA; also use for a relevant security change). `--skip` makes sobelow honor inline `# sobelow_skip` annotations (without it they're ignored — see "Sobelow skip/config semantics" below). `--exit Low` fails on Low-confidence findings too: `Low` is the only threshold that catches `Traversal.FileModule` on an operator-supplied path, and every committed skip is Low or Medium, so nothing below Low exists to suppress. Phoenix / Plug / web-facing apps only — drop both steps on pure libraries. A `.sobelow-conf` needs no flag — it auto-loads since 0.14.1 (`--no-config` opts out).
+- **`sobelow --skip --exit Low`** (full QA; also use for a relevant security change). `--skip` makes sobelow honor inline `# sobelow_skip` annotations (without it they're ignored — see "Sobelow skip/config semantics" below). `--exit Low` fails on Low-confidence findings too: `Low` is the only threshold that catches `Traversal.FileModule` on an operator-supplied path, and every committed skip is Low or Medium, so nothing below Low exists to suppress. Phoenix / Plug / web-facing apps only — drop both steps on pure libraries.
 - **`dialyzer.json --quiet`** (precommit.full). Agent-friendly JSON variant (agents prefer JSON over the human-readable default). For pipeline parsing: `dialyzer.json --quiet --output /tmp/dialyzer.json` then jq.
 - **`reach.check --arch --smells`** (precommit.full only). Needs the full SDG — too slow for the inner loop or the dispatch gate. `--arch` validates against `.reach.exs`; `--smells` runs the cross-function smell surface (see `reach.md` for the Credo overlap). An empty `.reach.exs` (`[]`) is a valid no-policy — `--arch` passes vacuously until you populate layers/boundaries, so populate it as the architecture settles.
 
 **Never put `format` (the rewriter) in a gate.** `format` mutates the tree; `format --check-formatted` checks it. A `ci` alias that runs `format` and then `format --check-formatted` can never fail on formatting — the check verifies what the previous step just wrote. Gates check; humans and hooks rewrite.
 
-**Sobelow skip/config semantics** (source-verified against 0.15.0 tarball 2026-08-09, `nccgroup/sobelow`; flag behavior drifts across versions — re-check before relying):
+**Sobelow skip/config semantics** (run against 0.20.0 on 2026-12-29; flag behavior drifts across versions — re-check before relying):
 
-- Inline `# sobelow_skip [...]` annotations are honored **only with `--skip`** — bare `mix sobelow` ignores them (`lib/sobelow.ex`: `if get_env(:skip), do: combine_skips(...), else: funs`).
-- The `.sobelow-skips` *fingerprint* file (written by `mix sobelow --mark-skip-all`) is *read* unconditionally but **suppresses findings only with `--skip`** (`lib/sobelow.ex` `loggable?/2`: `!(get_env(:skip) && (new_skip || legacy_skip))`) — one flag gates both mechanisms, inline annotations and the skip file; a plain `mix sobelow` prints skipped findings by design. Matching uses only the hash column; the `Type,file:line` prefix is display/sort metadata — but the line number feeds the `phash2` input (`[type, vuln_source, filename, vuln_line_no]`, `lib/sobelow/finding.ex`), so a line shift still invalidates the entry via a changed hash.
-- `.sobelow-conf` (written by `--save-config`) **auto-loads by default since 0.14.1** (`config = Keyword.get(opts, :config, true)` in `lib/mix/tasks/sobelow.ex`); `--no-config` opts out. **CLI args take precedence** over conf values (`Keyword.merge(config_settings(conf_file), opts)`) — so `mix sobelow --format json` keeps JSON output regardless of the conf's `format:`. 0.15.0 additionally drops action keys (`version`, `details`, `all_details`, `save_config`, `diff`) from the conf with a warning — a checked-in conf can no longer make the scanner exit without scanning. (Pre-0.14.1 behavior was the reverse: conf only with `--config`, and it replaced CLI opts.)
-- `--mark-skip-all` **rewrites `.sobelow-skips` merged + deduped + sorted as of 0.15.0** (`--legacy-skips` restores the historical append-only mode). It still never removes entries that no longer match a live finding, so the prune cadence for stale-entry bloat remains `rm .sobelow-skips && mix sobelow --mark-skip-all`.
-- Therefore: to honor inline skips, pass `--skip`; a `.sobelow-conf` needs no flag. The marketplace pre-commit hook always passes `--skip` for this reason; its `--format json` is safe with or without a conf since the CLI wins.
+- **`--skip` gates both suppression mechanisms.** Without it, inline `# sobelow_skip ["Check.Module"]` annotations and `.sobelow-skips` entries are ignored and every finding counts.
+- **`.sobelow-skips` entries hash the line number.** A line shift above a skipped finding re-reds it. Annotations move with the function: prefer them for source findings, and use the file for findings with no function to annotate.
+- **`--mark-skip-all`** merges, dedupes and sorts, but never prunes stale entries.
+  - It writes only *displayed* findings, so `threshold` (flag or conf) limits what gets marked. Alone it also marks annotated findings; with `--skip` it leaves out what is already suppressed.
+  - It needs a complete scan: an empty or partial scan writes nothing and exits 2. `--exit` still applies to that run, so `--exit Low` exits 1 for the findings it just marked.
+  - Regenerate with `rm .sobelow-skips`, then `mix sobelow --skip --mark-skip-all --threshold low`. Review the diff, then confirm with the gate command `mix sobelow --skip --exit Low`.
+- **`.sobelow-conf` auto-loads** (`--no-config` opts out); CLI flags win over it. Action keys such as `version:` are dropped with a notice. A path in `out:` aborts the scan: pass `--out` on the command line.
+- **`--threshold` only filters the display; `--exit` counts every unsuppressed finding.** A conf with `threshold: "medium"` plus `--exit Low` can exit 1 with **no finding printed**. Red without output → rerun with `--threshold low`.
+- **Exit codes:** 1 = finding at or above `--exit` (or an invalid option, e.g. an unknown name in `--ignore`/`--only`), 2 = empty or failed scan. A partial scan returns 2 only with `--strict` or `--mark-skip-all`.
+
+**Upgrading to 0.20:** the default engine is new (`next`, offline), so the same flags can report more, fewer or differently graded findings. Compare old and new output per repo and triage the difference; never absorb it with `--mark-skip-all`. `--engine legacy` is the temporary fallback.
 
 **Why four aliases, not one.** The commit hook enforces a fast inline gate (no tests, no dialyzer) so the inner loop stays cheap and deterministic. Each further tier adds exactly the checks its consumer can afford: the dispatch reviewer gets the clone + security gate without paying for a PLT; CI gets the graph and PLT invariants once per wave. Keeping them separate means the slow steps run where no inner-loop tax applies — never blocking every commit.
 
@@ -202,6 +209,10 @@ Three files must agree on PORT. Registry: `~/.claude/tidewave-ports.md`. MCP reg
    ```
 
 Run with `iex -S mix tidewave`. Restart Claude Code after creating/changing `.mcp.json`. Check scope with `claude mcp get tidewave`; remove user/local if present.
+
+### Voyager — Runtime BEAM Inspector
+
+Desktop app (Software Mansion; macOS/Linux, source-available, free up to 10 people), not a Hex dep: <https://voyager.swmansion.com>. Attaches to any node on **OTP 27+** with distribution enabled (name + cookie, or SSH for remote nodes) and shows supervision tree, processes, mailboxes, ETS and call traces. Its MCP server exposes the same data to agents read-only and rate-limited; tracing waits for the user's approval. Use Tidewave to evaluate code in the dev node, Voyager to inspect a running system. A cookie grants full control of the node, and process state can hold secrets: production only when the user authorized it.
 
 ### Tidewave Recompile Gotcha
 
@@ -265,6 +276,14 @@ mix ex_dna.explain 3                  # anti-unification breakdown of one clone
 ```
 
 Config: `.ex_dna.exs` in project root. Suppress intentional dupes with `@no_clone true`. Credo integration: add `{ExDNA.Credo, []}` to `.credo.exs`. LSP server pushes diagnostics to Expert/ElixirLS.
+
+### Credo — `UnsafeToAtom` on
+
+`Credo.Check.Warning.UnsafeToAtom` ships **disabled**, and `mix credo.gen.config` writes it under `disabled:`. Move it to `enabled:` in `.credo.exs`: atoms are never garbage-collected, so `String.to_atom/1` on external input can exhaust the atom table. Fix findings with `String.to_existing_atom/1` or an explicit mapping.
+
+```elixir
+{Credo.Check.Warning.UnsafeToAtom, []}
+```
 
 ### ExSlop — Credo Plugin for AI-Slop
 

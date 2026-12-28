@@ -3,7 +3,8 @@
 #
 # Detects which package manifests are present in the current repo and runs
 # the matching advisory check:
-#   mix.lock              -> `mix hex.audit` (retired packages, always available)
+#   mix.lock              -> `mix hex.audit` (retired packages + security advisories,
+#                             always available)
 #                             + `mix mix_audit` (Hex CVEs, only if the dep is installed)
 #   native/*/Cargo.toml    -> `cargo audit` (RustSec, only if cargo-audit is installed)
 #   package.json           -> `npm audit` (only if npm is on PATH)
@@ -12,7 +13,9 @@
 # Watermark-gated (mirrors mpp's .sdk-watch.json checked_at pattern): only
 # re-runs every THRESHOLD_DAYS, not every session. Fails open everywhere —
 # any missing tool, any command error, any unexpected state -> silent.
-# Never blocks a session.
+# Never blocks a session. When `mix hex.audit` did not confirm that advisories
+# were checked (stale deps, offline, Hex < 2.5), the watermark is left alone, so
+# the next session retries instead of trusting the result for THRESHOLD_DAYS.
 
 set -uo pipefail
 
@@ -40,6 +43,7 @@ if [[ -f "$STATE" ]]; then
 fi
 
 findings=()
+inconclusive=false
 
 # --- Hex (uniform across all onchain-stack repos) ---
 if [[ -f mix.lock ]]; then
@@ -49,9 +53,33 @@ if [[ -f mix.lock ]]; then
       findings+=("mix_audit: possible Hex CVE(s) — run \`mix mix_audit\` for detail")
     fi
   fi
-  hex_out=$(mix hex.audit 2>/dev/null)
-  if [[ -n "$hex_out" ]] && ! grep -qi "no retired packages found" <<<"$hex_out"; then
-    findings+=("hex.audit: retired Hex package(s) — run \`mix hex.audit\` for detail")
+  hex_out=$(mix hex.audit 2>/dev/null | sed $'s/\x1b\\[[0-9;]*m//g'; exit "${PIPESTATUS[0]}")
+  hex_rc=$?
+
+  # Hex >= 2.5 prints "Denied:" / "Retired:" / "Advisories:" sections; the
+  # "Ignored ..." and "Policy-accepted ..." ones are already acknowledged and
+  # never count. Hex < 2.5 prints a table of retired packages only.
+  hex_packages() {
+    awk -v want="$1:" '
+      /^Dependency +Version +Retirement reason/ { table = 1; section = "Retired:"; next }
+      table && NF == 0 { table = 0; section = ""; next }
+      !table && /^[^ ].*:$/ { section = $0; next }
+      section == want && (table || /^  [^ ]+ [^ ]+ - /) && !seen[$1 " " $2]++ {
+        printf "%s%s %s", sep, $1, $2; sep = ", "
+      }' <<<"$hex_out"
+  }
+  advisories=$(hex_packages Advisories)
+  retired=$(hex_packages Retired)
+  denied=$(hex_packages Denied)
+  [[ -n "$advisories" ]] && findings+=("hex.audit: security advisories for ${advisories} — run \`mix hex.audit\` for detail")
+  [[ -n "$retired" ]] && findings+=("hex.audit: retired Hex package(s) ${retired} — run \`mix hex.audit\` for detail")
+  [[ -n "$denied" ]] && findings+=("hex.audit: package(s) denied by policy ${denied} — run \`mix hex.audit\` for detail")
+
+  # Only output from an advisory-aware Hex proves that advisories were checked.
+  # A non-zero exit without a parsed finding is a failed run, not a clean one.
+  if ! grep -qE '^(No retired or security advisory packages found|(Denied|Retired|Advisories|Ignored .*|Policy-accepted .*):)$' <<<"$hex_out" \
+     || [[ $hex_rc -ne 0 && -z "$advisories$retired$denied" ]]; then
+    inconclusive=true
   fi
 fi
 
@@ -82,8 +110,10 @@ if [[ -f npm.lock ]] && mix help npm.audit >/dev/null 2>&1; then
   fi
 fi
 
-today=$(date +%Y-%m-%d)
-printf '{"checked_at": "%s"}\n' "$today" > "$STATE" 2>/dev/null
+if [[ "$inconclusive" == false ]]; then
+  today=$(date +%Y-%m-%d)
+  printf '{"checked_at": "%s"}\n' "$today" > "$STATE" 2>/dev/null
+fi
 
 if [[ ${#findings[@]} -eq 0 ]]; then
   silent

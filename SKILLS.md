@@ -40,7 +40,7 @@ ZenHive's own packages and conventions only.
 
 ### elixir
 - conventions, synced ← includes: `code-style`, `development-commands`,
-  `development-philosophy`, `elixir-setup`, `web-command`
+  `development-philosophy`, `elixir-setup`, `phoenix-setup`, `web-command`
 - own packages, synced ← includes: `dialyzer-json`, `ex-unit-json`, `reach`,
   `agent-economy`, `api-toolkit`, `zen-websocket`, `nexus-template`,
   `elixir-vibe`, `building-blocks`, `ex-ast`, `ex-dna`, `ex-slop`, `exograph`,
