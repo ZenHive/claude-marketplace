@@ -8,6 +8,9 @@ allowed-tools: Read, Bash, Grep
 
 # Himalaya CLI (email)
 
+**Epistles MCP first:** the global `epistles` MCP (`http://127.0.0.1:47821/mcp`) is the default for interactive email search/reading/triage, GUI compose drafts (`create_draft` never sends), calendar events, and tasks across its enabled accounts. It requires the Epistles GUI running; search is a local-DB substring match (max 50 hits) and excludes PGP/S/MIME and `inetpeopleholding`.
+**`himalaya` stays required** for headless/scripted work, sending, attachments, delete/move/mailbox ops, Sieve/vacation, raw RFC822/Message-IDs, PGP/S/MIME, and `inetpeopleholding`.
+
 Himalaya is installed and pre-authed for all mail accounts (Proton via local Bridge, Gmail, Stalwart). Config: `~/.config/himalaya/config.toml`. **Installed CLI: v3.0.0** (since 2026-12-09), a local build of Arch's extra-testing PKGBUILD (`/src/upstream/build/himalaya-3.0.0`); the repo package replaces it once `extra` has 3.0.0 or newer. Repo 2.2.1 has a different search grammar and does not date-sort JMAP listings. All 8 accounts verified on v3 2026-12-07.
 
 **Guardrails (always-on):** confirm with the user before sending or bulk deleting/moving; cite exact message IDs when acting; after ANY send error, check the Sent folder BEFORE retrying (duplicate-send risk).

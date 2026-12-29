@@ -68,7 +68,7 @@ defp deps do
     {:kogen_credo, "~> 0.2.0", only: [:dev, :test], runtime: false},   # needs credo >= 1.7.19
     {:jump_credo_checks, "~> 0.7.1", only: [:dev, :test], runtime: false},
     {:reach, "~> 2.8", only: [:dev, :test], runtime: false},
-    {:descripex, "~> 1.0"},               # full dep — macros expand at compile time
+    {:descripex, "~> 1.1"},               # full dep — macros expand at compile time
     {:api_toolkit, "~> 0.1"}               # API services only
   ]
 end

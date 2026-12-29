@@ -64,19 +64,19 @@ defmodule MyApp do
   use Descripex.Discoverable, modules: [MyApp.Funding, MyApp.Risk]
 end
 
-MyApp.describe()                     # L1: modules, namespaces, function counts
-MyApp.describe(:funding)             # L2: function list (name, arity, spec, description)
-MyApp.describe(:funding, :annualize) # L3: full detail — params, returns, errors
+MyApp.describe()                      # L1: modules, namespaces, function counts
+MyApp.describe("funding")             # L2: function list (name, arity, spec, description)
+MyApp.describe("funding", :annualize) # L3: full detail — params, returns, errors
 ```
 
-Short names: last module segment lowercased (`MyApp.Funding` → `:funding`). Non-Descripex modules get basic listings. Or use `Descripex.Describe.describe/1-3` directly.
+Short names are strings: last module segment, underscored (`MyApp.Funding` → `"funding"`); lookups also accept the atom form or the full module. Non-Descripex modules get basic listings. Or use `Descripex.Describe.describe/1-3` directly.
 
 **MCP tool generation:**
 ```elixir
 Descripex.MCP.tools([MyApp.Funding, MyApp.Risk])
 # => [%{name: "funding__annualize", description: "...", inputSchema: %{...}}]
 ```
-`name_style: :full` for fully-qualified names. Serve the list from your MCP endpoint.
+`name_style: :full` for fully-qualified names. `sanitize_names: true` (default `false`) makes names client-safe (`fetch!` → `fetch_bang`, `valid?` → `valid_q`). Duplicate names warn by default; `on_collision: :raise` raises instead. Serve the list from your MCP endpoint.
 
 **Validation test:** walk all public modules, assert every exported function has `:hints`. Without enforcement, hints rot.
 
@@ -85,7 +85,7 @@ Descripex.MCP.tools([MyApp.Funding, MyApp.Risk])
 Use structured discovery instead of reading source. Contracts are compile-time validated — if it compiles, they're accurate.
 
 - **Detect:** `Code.ensure_loaded?(SomeModule) and function_exported?(SomeModule, :__api__, 0)` (same for `:describe, 0`) — `function_exported?/3` answers `false` for a module that simply has not been loaded yet, which under lazy loading makes an annotated module look unannotated
-- **Discover:** `MyLib.describe()` / `.describe(:funding)` / `.describe(:funding, :annualize)` — Level 3 has everything needed to call correctly (param order, kinds, defaults, return shape, errors, composition hints)
+- **Discover:** `MyLib.describe()` / `.describe("funding")` / `.describe("funding", :annualize)` — Level 3 has everything needed to call correctly (param order, kinds, defaults, return shape, errors, composition hints)
 - **Direct module access:** `Module.__api__()` / `.__api__(:func)` — `hints` has the same fields as Level 3
 - **Batch:** `Descripex.Manifest.build(modules)` — JSON-serializable map of the whole API
 - **Type-coverage audit:** `Descripex.typeless_params(modules)` — every `kind: :value` param still shipping without a JSON Schema, tagged `:no_spec` / `:no_type_info` / `:unconvertible`. Only `:unconvertible` is actionable; gate CI on it

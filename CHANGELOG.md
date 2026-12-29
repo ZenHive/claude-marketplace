@@ -6,6 +6,15 @@ track `.claude-plugin/marketplace.json` `metadata.version`.
 
 ## [Unreleased]
 
+## [0.2.21] — 2026-12-29
+
+### Changed
+
+- **`elixir` 0.4.11 → 0.4.12** — `agent-economy` and `elixir-setup` skills resynced for descripex 1.1 (`~> 1.1` pin, string short names, `sanitize_names` / `on_collision` in `MCP.tools/2`); `elixir-setup` and `phoenix-setup` setup templates updated, including the Credo linter suite; `phoenix-setup` is now synced from its include.
+- **`workflow` 0.2.2 → 0.2.3** — `rmap` and `task-writing` treat a task's `model` as optional and align agent routing with the current roster; `git-worktrees` paths updated.
+- **`tools` 0.2.5 → 0.2.6** — `himalaya` skill names the Epistles MCP as the default for interactive email and lists what still requires `himalaya`.
+- **`dep-audit` 0.1.1 → 0.1.2** — reads security advisories from `mix hex.audit` (Hex ≥ 2.5), names the affected packages, and leaves the watermark alone when a run did not confirm that advisories were checked.
+
 ## [0.2.20] — 2026-12-19
 
 ### Changed
