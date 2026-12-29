@@ -28,6 +28,8 @@ Standard dependencies and tooling for Elixir projects (libraries, CLI tools, esc
 | ex_dna | AST-based duplication detector | Always |
 | ex_ast | AST-based code search/replace | Always |
 | ex_slop | Credo plugin — AI-generated-code antipatterns; rides `credo --strict` (see `ex-slop.md`) | Always |
+| kogen_credo | Credo checks — vacuous/weak tests, stubs, discarded results; cherry-pick (see § "KogenCredo + Jump") | Always |
+| jump_credo_checks | Credo checks — assertion-free tests, unsafe `binary_to_term`, LiveView; cherry-pick (see § "KogenCredo + Jump") | Always |
 | reach | PDG/SDG — `reach.check --arch --smells` architecture + smell gate (see `reach.md`) | Always |
 | usage_rules | Syncs dep-shipped `usage-rules.md` into versioned agent skills | When a dep the model knows poorly ships usage rules (ash*, oban, igniter, req_llm, own packages) |
 
@@ -63,6 +65,8 @@ defp deps do
     # `mix reach.check` (bourse, tapakly, zen_websocket; six more repos run the same pair).
     {:ex_ast, "~> 0.13.1", override: true, only: [:dev, :test], runtime: false},
     {:ex_slop, "~> 0.4", only: [:dev, :test], runtime: false},
+    {:kogen_credo, "~> 0.2.0", only: [:dev, :test], runtime: false},   # needs credo >= 1.7.19
+    {:jump_credo_checks, "~> 0.7.1", only: [:dev, :test], runtime: false},
     {:reach, "~> 2.8", only: [:dev, :test], runtime: false},
     {:descripex, "~> 1.0"},               # full dep — macros expand at compile time
     {:api_toolkit, "~> 0.1"}               # API services only
@@ -288,6 +292,34 @@ Config: `.ex_dna.exs` in project root. Suppress intentional dupes with `@no_clon
 ### ExSlop — Credo Plugin for AI-Slop
 
 Prepend to `.credo.exs`: `plugins: [{ExSlop, []}]`. Runs inside every `credo --strict` step — no alias entry of its own. Typical relaxations: `{ExSlop.Check.Readability.NarratorDoc, false}` on projects that keep narrative moduledocs by design. Full check list, categories, and `vibe_kit`'s auto-patcher: `ex-slop.md`.
+
+### KogenCredo + Jump — Cherry-Picked Credo Checks
+
+Check libraries, not plugins: nothing runs until listed. This set had 0 false positives in the `stalwart` pilot (466 files) and adds no extra transitive deps. Add to `checks: %{extra: [...]}`; if `.credo.exs` has an explicit `enabled:` list, add them there, because Credo then ignores `extra:`.
+
+```elixir
+{KogenCredo.Check.Warning.VacuousTest, []},
+{KogenCredo.Check.Warning.WeakAssertion, []},          # default only_when_all_weak: true
+{KogenCredo.Check.Warning.SkippedTest, []},
+{KogenCredo.Check.Warning.SelfWrittenExpectation, []},
+{KogenCredo.Check.Warning.StubBody, []},
+{KogenCredo.Check.Warning.DiscardedResult, []},
+# custom_assertion_functions: asserting helpers from ConnCase/DataCase; same-file helpers are detected
+{Jump.CredoChecks.TestHasNoAssertions, [custom_assertion_functions: [:verify_response]]},
+{Jump.CredoChecks.ConditionalAssertion, []},
+{Jump.CredoChecks.AvoidFunctionLevelElse, []},
+{Jump.CredoChecks.SafeBinaryToTerm, []}
+```
+
+**Do NOT enable:**
+
+- `Jump.CredoChecks.VacuousTest` — false positives on local helpers and config tests.
+- `Jump.CredoChecks.WeakAssertion` — flags every `is_binary` / `!= nil`, even next to strong assertions.
+- `Jump.CredoChecks.AvoidModifyingStructBeforeChangeset` — matches by name; false positives on local `change/*` helpers.
+- `KogenCredo.Check.Warning.FailOpenWith` — ~80% false positives on fail-closed auth and predicates.
+- `KogenCredo.Check.Warning.BroadRescue` — overlaps with `ExSlop.Check.Warning.BlanketRescue`.
+
+LiveView additions and Soundcheck: `phoenix-setup.md` § "Soundcheck & LiveView Credo Checks".
 
 ### Reach — Architecture Gate
 

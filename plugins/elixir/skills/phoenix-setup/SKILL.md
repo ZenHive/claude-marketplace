@@ -25,10 +25,39 @@ For base Elixir tooling (Styler, Credo, Dialyxir, Doctor, Tidewave), see `elixir
 
 ```elixir
 {:sobelow, "~> 0.20", only: [:dev, :test], runtime: false},     # security: SQL/XSS/CSRF
+{:soundcheck, "~> 0.6.1", only: [:dev, :test], runtime: false}, # LiveView contracts (Credo plugin)
 {:live_debugger, "~> 0.7", only: :dev}                          # UI at localhost:4007
 ```
 
 Phoenix projects do NOT need `{:bandit, ...}` — Phoenix already has an HTTP server. Sobelow flags, skips and the 0.20 engine change: `elixir-setup.md` § "Sobelow skip/config semantics".
+
+### Soundcheck & LiveView Credo Checks
+
+Soundcheck checks LiveView callbacks, HEEx and JS hooks against each other. 21 checks are on by default, plus SC0000, which reports modules it cannot analyse; no extra transitive deps. Needs Elixir 1.18+ and LiveView 1.1+. Base Credo set: `elixir-setup.md` § "KogenCredo + Jump".
+
+**`compile` must run before `credo --strict`:** the semantic checks read debug info from compiled BEAM files. The `precommit` alias already does this through `check.fast`.
+
+```elixir
+plugins: [{ExSlop, []}, {Soundcheck, []}],
+checks: %{
+  extra: [
+    {Soundcheck.Check.Warning.UnhandledInfoMessage, []},      # SC0107
+    {Soundcheck.Check.Warning.PossiblyUnsetAssign, []},       # SC0201
+    {Soundcheck.Check.Refactor.BareAssignsInTemplate, []},    # SC0301
+    {Soundcheck.Check.Design.UnusedEventHandler, []},         # SC0102
+    {Soundcheck.Check.Warning.UnhandledHookEvent, []},        # SC0103
+    # SC0402: list intentionally public routes
+    {Soundcheck.Check.Warning.LiveRouteWithoutAuthHook, [public_paths: ["/", "/users/log-in"]]},
+    {Jump.CredoChecks.AssertElementSelectorCanNeverFail, []},
+    {Jump.CredoChecks.UnusedLiveViewAssign, []}
+  ]
+}
+```
+
+- **Explicit `enabled:` list in `.credo.exs`:** Credo then drops the plugin defaults and ignores `extra:`. Use `extra:`, or list every wanted check under `enabled:`.
+- **`UnusedLiveViewAssign`** sees one module only: an assign read by an `attach_hook` in another module needs a targeted `# credo:disable-for-next-line`.
+- **Skip SC0901** (`ClickOnNonInteractiveElement`): false positives on `aria-hidden` backdrops.
+- **Defer SC0803** (`FormWithoutRecovery`) on legacy apps until their forms are audited.
 
 ### Tidewave for Phoenix
 
